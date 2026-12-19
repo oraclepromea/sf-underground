@@ -1,6 +1,6 @@
 // SF Underground - procedural 3D cars. Every visible mod is built here:
 // paint, finish, rims, spoilers, body kits, neon underglow, tint, exhaust, turbo scoop, nitrous flames.
-import * as THREE from '../vendor/three-bundle.js';
+import * as THREE from './three.js';
 import { PAINTS, FINISHES, paintOf } from './data.js';
 
 const PROFILES = {

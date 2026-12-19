@@ -1,5 +1,5 @@
 // SF Underground - garage showroom: a neon-lit turntable to show off your build.
-import * as THREE from '../vendor/three-bundle.js';
+import * as THREE from './three.js';
 
 export function buildShowroom(env) {
   const scene = new THREE.Scene();
@@ -51,7 +51,7 @@ export function buildShowroom(env) {
   g.font = '900 128px "Arial Black", Impact, sans-serif';
   g.shadowColor = '#19e3ff'; g.shadowBlur = 34; g.fillStyle = '#19e3ff'; g.fillText('SF UNDERGROUND', 512, 92, 960);
   g.shadowBlur = 12; g.fillStyle = '#dffaff'; g.globalAlpha = 0.55; g.fillText('SF UNDERGROUND', 512, 92, 960); g.globalAlpha = 1;
-  g.font = '700 34px "Arial Black", sans-serif'; g.shadowColor = '#ff2bd6'; g.shadowBlur = 16; g.fillStyle = '#ff6fe4'; g.fillText('T U N E R   L A B', 512, 186, 700);
+  g.font = '700 34px "Arial Black", Impact, sans-serif'; g.shadowColor = '#ff2bd6'; g.shadowBlur = 16; g.fillStyle = '#ff6fe4'; g.fillText('T U N E R   L A B', 512, 186, 700);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.5), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
   sign.position.set(0, 4.5, -11.6); sign.scale.setScalar(0.86); scene.add(sign);
