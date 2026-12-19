@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>SF UNDERGROUND · San Francisco Night Racing</title>
+  <meta name="description" content="SF Underground: night street racing on the hills of San Francisco. Tune cars, beat rivals, run the city.">
+  <meta name="theme-color" content="#05060c">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070912'/%3E%3Ctext x='32' y='43' font-family='Arial Black,Arial' font-size='28' font-weight='900' text-anchor='middle' fill='%2319e3ff'%3ESF%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" aria-label="SF Underground game view"></canvas>
+  <div id="boostfx"></div>
+  <div id="vig"></div>
+
+  <!-- ============================ HUD -->
+  <div id="hud" class="hidden">
+    <div id="hud-tl">
+      <div id="hud-event">EVENT</div>
+      <div id="hud-sub"><span id="hud-pos">1/2</span><span id="hud-cp"></span></div>
+      <div id="hud-bar"><i id="hud-bar-fill"></i></div>
+    </div>
+    <div id="hud-tc"><div id="hud-time">0:00.00</div></div>
+    <div id="hud-tr">
+      <div id="mm-wrap"><canvas id="minimap" width="168" height="168"></canvas></div>
+      <button id="btn-pause" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="hud-br">
+      <div id="speedo"><span id="speed-val">0</span><span class="unit">KM/H</span><span id="gear">N</span></div>
+      <div id="nitro"><span>NITRO</span><div class="bar"><i id="nitro-fill"></i></div></div>
+    </div>
+    <div id="hud-bl">
+      <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>R</b> RESET · <b>ESC</b> PAUSE</div>
+      <div id="touch">
+        <div class="tpad steer">
+          <button data-act="left" aria-label="Steer left">◀</button>
+          <button data-act="right" aria-label="Steer right">▶</button>
+        </div>
+        <div class="tpad pedals">
+          <button data-act="hand" class="t-hand">DRIFT</button>
+          <button data-act="brake" class="t-brake">BRAKE</button>
+          <button data-act="boost" class="t-boost">N₂O</button>
+          <button data-act="gas" class="t-gas">GAS</button>
+        </div>
+      </div>
+    </div>
+    <div id="countdown"></div>
+    <div id="toast"></div>
+  </div>
+
+  <!-- ============================ MENU -->
+  <section id="menu" class="overlay">
+    <div class="menu-top">
+      <div class="logo"><span class="l1">SF</span><span class="l2">UNDERGROUND</span></div>
+      <div class="tagline">SAN FRANCISCO <i>·</i> AFTER DARK</div>
+    </div>
+    <div class="menu-bottom">
+      <div class="crew-row">
+        <label for="crew-name">CREW</label>
+        <input id="crew-name" maxlength="16" placeholder="NAME YOUR CREW" autocomplete="off" spellcheck="false" aria-label="Crew name">
+        <button id="crew-save" class="mini-btn">SET</button>
+      </div>
+      <nav class="menu-nav">
+        <button id="btn-race" class="btn btn-main">RACE</button>
+        <button id="btn-garage" class="btn">GARAGE</button>
+        <button id="btn-cruise" class="btn">FREE ROAM</button>
+      </nav>
+      <div class="menu-stats">
+        <div><span>CASH</span><b id="menu-cash">$0</b></div>
+        <div><span>RESPECT</span><b id="menu-respect">0</b></div>
+        <div><span>RANK</span><b id="menu-rank">NOBODY</b></div>
+        <div><span>RIDE</span><b id="menu-car">KITE HATCH</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ EVENTS -->
+  <section id="events" class="overlay hidden">
+    <header class="panel-head">
+      <button class="btn btn-back" data-back="menu">‹ BACK</button>
+      <h2>THE UNDERGROUND</h2>
+      <div class="purse"><span>CASH</span><b id="events-cash">$0</b></div>
+    </header>
+    <div class="tabs" id="event-tabs">
+      <button data-tab="rivals" class="tab active">RIVAL LADDER</button>
+      <button data-tab="sprints" class="tab">SPRINTS</button>
+      <button data-tab="checkpoints" class="tab">CHECKPOINT RUSH</button>
+      <button data-tab="free" class="tab">FREE ROAM</button>
+    </div>
+    <div id="event-list"></div>
+  </section>
+
+  <!-- ============================ GARAGE -->
+  <section id="garage" class="overlay hidden">
+    <header class="panel-head">
+      <button class="btn btn-back" data-back="menu">‹ BACK</button>
+      <h2>TUNER LAB</h2>
+      <div class="purse"><span>CASH</span><b id="garage-cash">$0</b></div>
+    </header>
+    <div id="garage-body">
+      <aside id="garage-left" class="panel"></aside>
+      <div id="garage-hint">DRAG TO SPIN</div>
+      <aside id="garage-right" class="panel"></aside>
+    </div>
+  </section>
+
+  <!-- ============================ PAUSE -->
+  <section id="pause" class="overlay hidden">
+    <div class="modal">
+      <h2>PAUSED</h2>
+      <button id="pause-resume" class="btn btn-main">RESUME</button>
+      <button id="pause-restart" class="btn">RESTART</button>
+      <button id="pause-quit" class="btn">QUIT TO HUB</button>
+      <div class="toggle-row">
+        <button id="pause-music" class="btn btn-sm">MUSIC: ON</button>
+        <button id="pause-sfx" class="btn btn-sm">SFX: ON</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ RESULTS -->
+  <section id="results" class="overlay hidden">
+    <div class="modal modal-wide">
+      <h2 id="res-title">WINNER</h2>
+      <p id="res-sub"></p>
+      <div id="res-rows"></div>
+      <div id="res-buttons"></div>
+    </div>
+  </section>
+
+  <!-- ============================ AUDIO BAR -->
+  <div id="audiobar">
+    <button id="btn-music" class="a-chip">♪ <span id="music-name">FOGLINE</span></button>
+    <button id="btn-sfx" class="a-chip">SFX ON</button>
+  </div>
+
+  <!-- ============================ LOADING -->
+  <div id="loading">
+    <div class="ld-logo">SF<span>UNDERGROUND</span></div>
+    <div class="ld-sub">BUILDING THE CITY…</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
