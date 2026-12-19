@@ -8,10 +8,12 @@
   <meta name="theme-color" content="#05060c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070912'/%3E%3Ctext x='32' y='43' font-family='Arial Black,Arial' font-size='28' font-weight='900' text-anchor='middle' fill='%2319e3ff'%3ESF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/hud.css">
 </head>
 <body>
 <div id="app">
   <canvas id="gl" aria-label="SF Underground game view"></canvas>
+  <div id="speedlines"></div>
   <div id="boostfx"></div>
   <div id="vig"></div>
 
@@ -21,13 +23,18 @@
       <div id="hud-event">EVENT</div>
       <div id="hud-sub"><span id="hud-pos">1/2</span><span id="hud-cp"></span></div>
       <div id="hud-bar"><i id="hud-bar-fill"></i></div>
+      <div id="nav-row"><span id="navdist"></span><span id="turnwarn"></span></div>
     </div>
-    <div id="hud-tc"><div id="hud-time">0:00.00</div></div>
+    <div id="hud-tc">
+      <div id="hud-time">0:00.00</div>
+      <div id="boost-tag">NITRO</div>
+    </div>
     <div id="hud-tr">
       <div id="mm-wrap"><canvas id="minimap" width="168" height="168"></canvas></div>
       <button id="btn-pause" aria-label="Pause">❚❚</button>
     </div>
     <div id="hud-br">
+      <div id="style"><span id="style-val">$0</span><small id="style-pts">0 PTS</small></div>
       <div id="speedo"><span id="speed-val">0</span><span class="unit">KM/H</span><span id="gear">N</span></div>
       <div id="nitro"><span>NITRO</span><div class="bar"><i id="nitro-fill"></i></div></div>
     </div>
@@ -45,6 +52,17 @@
           <button data-act="gas" class="t-gas">GAS</button>
         </div>
       </div>
+    </div>
+    <div id="combo"><span id="combo-label">COMBO</span><span id="combo-mult">x1</span><div class="cbar"><i id="combo-fill"></i></div></div>
+    <div id="popups"></div>
+    <div id="wrongway">WRONG WAY</div>
+    <div id="upgrade" class="hidden">
+      <div class="upg-head">
+        <div class="upg-title">CHECKPOINT CLEARED</div>
+        <div id="upg-sub"></div>
+        <div class="upg-bar"><i id="upg-timer"></i></div>
+      </div>
+      <div id="upg-cards"></div>
     </div>
     <div id="countdown"></div>
     <div id="toast"></div>
