@@ -1,11 +1,16 @@
-name: Build bundles
+name: Build bundles and screenshots
 
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - vendor/three-bundle.js
-      - game.js
+    paths:
+      - src/**
+      - scripts/**
+      - css/**
+      - index.html
+      - package.json
+      - package-lock.json
+      - .github/workflows/build.yml
   workflow_dispatch:
 
 permissions:
@@ -21,9 +26,14 @@ jobs:
           node-version: 20
       - run: npm ci
       - run: npm run build
-      - name: Commit bundles
+      - name: Capture screenshots from file://
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          node scripts/make-shots.mjs
+      - name: Commit bundles and screenshots
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/three-bundle.js game.js
-          if git diff --cached --quiet; then echo "Bundles already up to date"; else git commit -m "Build Three.js and game bundles"; git push; fi
+          git add vendor/three-bundle.js game.js screenshots
+          if git diff --cached --quiet; then echo "Nothing to commit"; else git commit -m "Build bundles and screenshots"; git push; fi
