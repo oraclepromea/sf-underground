@@ -5,10 +5,8 @@
   "description": "SF Underground - a 3D night street-racing game set in San Francisco",
   "type": "module",
   "scripts": {
-    "start": "node server.js",
-    "serve": "node server.js",
-    "vendor": "esbuild src/vendor-entry.js --bundle --format=esm --minify --outfile=vendor/three-bundle.js",
-    "postinstall": "npm run vendor"
+    "build": "esbuild src/vendor-entry.js --bundle --format=iife --global-name=SFU_THREE --minify --outfile=vendor/three-bundle.js && esbuild src/main.js --bundle --format=iife --minify --outfile=game.js",
+    "start": "node server.js"
   },
   "dependencies": {
     "three": "0.170.0"
