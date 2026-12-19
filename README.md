@@ -83,7 +83,7 @@ The game lowers pixel ratio, then turns off bloom, when the frame rate stays und
 
 ## Screenshots
 
-The `screenshots/` folder has new captures (JPEG, 820 px wide for desktop, phone size for mobile):
+The `screenshots/` folder holds captures of the game running from `file://` (JPEG; 1366×768 desktop, 390×844 phone):
 
 `menu.jpg`, `events.jpg`, `garage.jpg`, `race.jpg`, `checkpoint.jpg`, `results.jpg`, `freeroam.jpg`, `mobile-menu.jpg`, `mobile-garage.jpg`, `mobile-race.jpg`.
 
@@ -105,6 +105,7 @@ src/data.js           cars, paints, mods, stat maths, routes, rivals, ranks
 src/three.js          re-exports the global Three.js bundle for the source modules
 src/vendor-entry.js   entry point used to build the Three.js bundle
 scripts/build.mjs     builds vendor/three-bundle.js and game.js (developers only)
+scripts/make-shots.mjs  captures the screenshots from the built game (developers only)
 screenshots/          game captures
 server.js             optional tiny static server for local development
 ```
@@ -120,7 +121,7 @@ npm install
 npm run build
 ```
 
-`npm run build` rebuilds `vendor/three-bundle.js` and `game.js`. A GitHub Actions workflow (`.github/workflows/build.yml`) also rebuilds and commits both bundles on every push to `main`. `npm start` serves the folder at http://localhost:3000 if you prefer a local server.
+`npm run build` rebuilds `vendor/three-bundle.js` and `game.js`. A GitHub Actions workflow (`.github/workflows/build.yml`) also rebuilds and commits both bundles and the screenshots on every push to `main`. `npm start` serves the folder at http://localhost:3000 if you prefer a local server.
 
 ## Debug hooks
 
