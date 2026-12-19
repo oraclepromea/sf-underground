@@ -6,10 +6,11 @@ const T = globalThis.SFU_THREE;
 export const {
   ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BackSide, BoxGeometry, BufferAttribute, BufferGeometry,
   CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
-  EquirectangularReflectionMapping, Euler, ExtrudeGeometry, Float32BufferAttribute, FogExp2, GridHelper, Group,
-  HemisphereLight, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Quaternion,
-  SRGBColorSpace, Scene, ShaderMaterial, Shape, SphereGeometry, SpotLight, TorusGeometry, TubeGeometry, Vector2, Vector3,
-  WebGLRenderer,
+  EquirectangularReflectionMapping, Euler, ExtrudeGeometry, Float32BufferAttribute, FogExp2, FrontSide, GridHelper, Group,
+  HemisphereLight, IcosahedronGeometry, InstancedMesh, LatheGeometry, LinearFilter, LineBasicMaterial, LineSegments,
+  Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OctahedronGeometry, PMREMGenerator,
+  PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Quaternion, RepeatWrapping, RingGeometry,
+  SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SpotLight, Texture, TorusGeometry,
+  TubeGeometry, Vector2, Vector3, WebGLRenderer,
   EffectComposer, RenderPass, UnrealBloomPass, OutputPass,
 } = T;
