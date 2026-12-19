@@ -8,6 +8,7 @@ on:
       - scripts/**
       - css/**
       - index.html
+      - README.md
       - package.json
       - package-lock.json
       - .github/workflows/build.yml
@@ -24,6 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Apply pending source edits
+        run: |
+          for f in scripts/apply-edits-*.mjs; do
+            if [ -f "$f" ]; then node "$f" || exit 1; fi
+          done
+          rm -f scripts/apply-edits-*.mjs
       - run: npm ci
       - run: npm run build
       - name: Capture screenshots from file://
@@ -31,13 +38,13 @@ jobs:
           npm i --no-save playwright
           npx playwright install --with-deps chromium
           node scripts/make-shots.mjs
-      - name: Commit bundles and screenshots
+      - name: Commit bundles, sources and screenshots
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/three-bundle.js game.js screenshots
+          git add -A vendor/three-bundle.js game.js screenshots src scripts README.md .github
           if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
-          git commit -m "Build bundles and screenshots"
+          git commit -m "Build bundles, screenshots and pending source edits"
           # Rebase on the newest main so a README or docs push cannot block this commit.
           git pull --rebase origin main
           git push
