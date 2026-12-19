@@ -1,0 +1,19 @@
+{
+  "name": "sf-underground",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SF Underground - a 3D night street-racing game set in San Francisco",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js",
+    "vendor": "esbuild src/vendor-entry.js --bundle --format=esm --minify --outfile=vendor/three-bundle.js",
+    "postinstall": "npm run vendor"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
