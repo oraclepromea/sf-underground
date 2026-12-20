@@ -125,6 +125,7 @@ Layered synth per engine type (I4 turbo, I6 turbo, V8, turbo V8, V12, EV): six d
 | W A S D / arrows | Drive |
 | Space | Handbrake / drift |
 | Shift or N | Nitrous |
+| Q / E (hold) or drag the mouse | Look left / right around the car (springs back on release) |
 | 1 2 3 | Pick an upgrade card |
 | R | Reset to the road |
 | Esc | Pause |

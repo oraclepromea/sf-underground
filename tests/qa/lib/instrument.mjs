@@ -34,12 +34,6 @@ export async function prepareInstrumentedBuild() {
   fs.copyFileSync(path.join(ROOT, 'index.html'), path.join(dir, 'index.html'));
   fs.cpSync(path.join(ROOT, 'src'), path.join(dir, 'src'), { recursive: true });
 
-  patchFile(path.join(dir, 'src', 'play.js'), [
-    ['play cameraInfo',
-      'export function cameraSnap() {\n',
-      "// QA: read-only camera look target. There is no separate orbit/pan camera in this build.\nexport function cameraInfo() { return { lx: +camState.lx.toFixed(2), ly: +camState.ly.toFixed(2), lz: +camState.lz.toFixed(2), pan: false }; }\n\nexport function cameraSnap() {\n"],
-  ]);
-
   patchFile(path.join(dir, 'src', 'car.js'), [
     ['car countSlot',
       `function collectParts(group) {
@@ -168,9 +162,6 @@ const countSlot = (parts, slot) => (parts && parts[slot] ? parts[slot].length : 
   ]);
 
   patchFile(path.join(dir, 'src', 'main.js'), [
-    ['main cameraInfo import',
-      "import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap } from './play.js';\n",
-      "import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap, cameraInfo } from './play.js';\n"],
     ['main qa object',
       "let hudState = { kmh: 0, rpm: 0, gear: 'N', nitro: 1, needle: 0, boosting: false, mode: 'menu' };\n",
       "let hudState = { kmh: 0, rpm: 0, gear: 'N', nitro: 1, needle: 0, boosting: false, mode: 'menu' };\n// QA: read-only HUD mirror + per-frame mismatch log for tests/qa. No gameplay code reads these.\nconst qa = { hud: null, tacho: null, mismatches: [], frames: 0, cam: null, zeroFrames: 0, boostedAtZero: 0, fullChargeSeen: false };\n"],
@@ -228,8 +219,8 @@ const MM_R`],
 }
 `],
     ['main sfu cam + QA',
-      '    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1) }; },\n',
-      '    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(2), z: +raceCam.position.z.toFixed(1), ground: +terrainHeight(raceCam.position.x, raceCam.position.z).toFixed(2), clearance: +(raceCam.position.y - terrainHeight(raceCam.position.x, raceCam.position.z)).toFixed(2), fov: +raceCam.fov.toFixed(1), aspect: +raceCam.aspect.toFixed(3), look: cameraInfo(), pan: false }; },\n    get QA() { return qa; },\n    get qa() { return { hud: qa.hud, tacho: qa.tacho, mismatches: qa.mismatches, frames: qa.frames, cam: qa.cam, pan: false, zeroFrames: qa.zeroFrames, boostedAtZero: qa.boostedAtZero, fullChargeSeen: qa.fullChargeSeen }; },\n    qaSnap() { cameraSnap(); }, // QA: snap the chase camera after a test teleport\n'],
+      '    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: cameraPanInfo().available }; },\n',
+      '    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(2), z: +raceCam.position.z.toFixed(1), ground: +terrainHeight(raceCam.position.x, raceCam.position.z).toFixed(2), clearance: +(raceCam.position.y - terrainHeight(raceCam.position.x, raceCam.position.z)).toFixed(2), fov: +raceCam.fov.toFixed(1), aspect: +raceCam.aspect.toFixed(3), look: cameraInfo(), pan: cameraPanInfo().available }; },\n    get QA() { return qa; },\n    get qa() { return { hud: qa.hud, tacho: qa.tacho, mismatches: qa.mismatches, frames: qa.frames, cam: qa.cam, pan: cameraPanInfo().available, zeroFrames: qa.zeroFrames, boostedAtZero: qa.boostedAtZero, fullChargeSeen: qa.fullChargeSeen }; },\n    qaSnap() { cameraSnap(); }, // QA: snap the chase camera after a test teleport\n'],
     ['main sim noHud',
       `          if (sparks) sparks.update(0.016);
           updateHUD(input);

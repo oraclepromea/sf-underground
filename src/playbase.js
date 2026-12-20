@@ -172,16 +172,17 @@ export function stepPlayer(dt, inp, now) {
   p.nitro = p.charge;
 }
 
+const NITRO_CUTOFF = 0.06; // boost stops at 6% charge, on the same step that reaches the cutoff
 export function updateNitro(dt, inp) {
   const p = player;
-  if (inp.boost && inp.throttle && p.charge > 0.001) {
+  if (inp.boost && inp.throttle && p.charge > NITRO_CUTOFF) {
     if (!p.boosting) { p.boosting = true; audio.boostStart(); addShake(0.25); }
     p.charge -= dt / p.stats.boostTime;
-    if (p.charge <= 0) { p.charge = 0; p.boosting = false; p.rechargeDelay = 1.4; }
+    if (p.charge <= NITRO_CUTOFF) { p.charge = NITRO_CUTOFF; p.boosting = false; p.rechargeDelay = 1.4; }
   } else if (p.boosting) { p.boosting = false; p.rechargeDelay = 1.0; }
-  // holding boost at 0 charge never flickers the boost on and never recharges while the button is held
+  // holding boost at the cutoff never flickers the boost on and never recharges while the button is held
   const wantBoost = !!(inp.boost && inp.throttle);
-  if (wantBoost && p.charge <= 0.001) { p.boosting = false; p.rechargeDelay = Math.max(p.rechargeDelay, 0.4); }
+  if (wantBoost && p.charge <= NITRO_CUTOFF) { p.boosting = false; p.rechargeDelay = Math.max(p.rechargeDelay, 0.4); }
   if (!p.boosting) {
     p.rechargeDelay = Math.max(0, p.rechargeDelay - dt);
     if (p.rechargeDelay <= 0) p.charge = Math.min(1, p.charge + dt / 2.5);
