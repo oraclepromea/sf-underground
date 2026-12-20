@@ -320,7 +320,12 @@ function genBuilding(rnd, terrainHeightAt) {
 }
 
 // Generate all buildings for the district
+import { buildDistrict as buildDistrictNew } from './district.js';
 export function buildDistrict(scene, terrainHeight, rndSeed) {
+  return buildDistrictNew(scene, terrainHeight, rndSeed);
+}
+
+function buildDistrictOld(scene, terrainHeight, rndSeed) {
   const root = new THREE.Group();
   root.name = 'hero-district';
   root.frustumCulled = false;
@@ -1120,17 +1125,62 @@ function addOverheadWires(scene, rnd, root) {
 
 // ---- backdrop: distant skyline ring around the district
 export function buildBackdrop(scene, terrainHeight) {
-  // HERO CORE compact district: no distant skyline ring this pass; district sits on a dark ground band.
   const root = new THREE.Group(); root.name = 'backdrop';
   root.frustumCulled = false;
+  const CORE_HALF = 350;
+  const ringR = CORE_HALF + 200; // 550 m radius ring
+  const skylineMat = new THREE.MeshBasicMaterial({ color: 0x050509, side: THREE.DoubleSide, depthWrite: false });
+  const skylineGeo = new THREE.CylinderGeometry(ringR, ringR, 80, 32, 1, true);
+  const skyline = new THREE.Mesh(skylineGeo, skylineMat);
+  skyline.position.y = 40;
+  root.add(skyline);
+  // Add some simple building silhouettes on the ring
+  for (let i = 0; i < 40; i++) {
+    const angle = (i / 40) * Math.PI * 2;
+    const x = Math.cos(angle) * ringR;
+    const z = Math.sin(angle) * ringR;
+    const w = 8 + Math.random() * 12;
+    const h = 20 + Math.random() * 40;
+    const bGeo = new THREE.BoxGeometry(w, h, 12);
+    const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x08080c), side: THREE.DoubleSide });
+    const b = new THREE.Mesh(bGeo, bMat);
+    b.position.set(x, h / 2, z);
+    b.rotation.y = -angle;
+    root.add(b);
+  }
   scene.add(root);
   return root;
 }
 
+// ---- street trees (simple instanced) along district roads
 export function buildStreetTrees(scene, terrainHeight, rnd) {
-  // HERO CORE compact district: no street trees this pass.
   const root = new THREE.Group(); root.name = 'street-trees';
   root.frustumCulled = false;
+  const CORE_HALF = 350;
+  const trunkG = new THREE.CylinderGeometry(0.1, 0.16, 2.6, 6);
+  trunkG.translate(0, 1.3, 0);
+  const leafG = new THREE.IcosahedronGeometry(1.55, 1);
+  leafG.translate(0, 2.6 + 1.1, 0);
+  const trunkM = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x2c2118, roughness: 0.95 }), 80);
+  const leafM = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: 0x16301f, roughness: 0.9, metalness: 0.05, flatShading: true }), 80);
+  const M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3();
+  let idx = 0;
+  for (let i = 0; i < 80; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 100 + Math.random() * 240;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius;
+    if (Math.abs(x) > CORE_HALF - 20 || Math.abs(z) > CORE_HALF - 20) continue;
+    const y = terrainHeight(x, z);
+    if (y < 0.4) continue;
+    V.set(x, y, z); SC.set(0.8 + Math.random() * 0.5, 0.8 + Math.random() * 0.5, 0.8 + Math.random() * 0.5); M.compose(V, Q, SC);
+    trunkM.setMatrixAt(idx, M); leafM.setMatrixAt(idx, M);
+    idx++;
+    if (idx >= 80) break;
+  }
+  trunkM.count = idx; leafM.count = idx;
+  trunkM.instanceMatrix.needsUpdate = true; leafM.instanceMatrix.needsUpdate = true;
+  root.add(trunkM, leafM);
   scene.add(root);
   return root;
 }

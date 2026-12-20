@@ -11,7 +11,7 @@ import { buildFacadeMaterials } from './facades.js';
 import { buildWet } from './wet.js';
 import { buildRoofs } from './roofs.js';
 import { buildLandmarks5 } from './landmarks5.js';
-import { inCore, buildBackdrop, buildStreetTrees } from './herocore.js';
+import { inCore, buildBackdrop, buildStreetTrees, buildDistrict } from './herocore.js';
 const PHASE5_SUBDIV = (pts, maxLen) => { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxLen)); for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return out; };
 
 // ---------------------------------------------------------------- projection helpers
@@ -1100,6 +1100,8 @@ export function buildWorld(renderer, opts = {}) {
   // ---- HERO CORE: add backdrop skyline + street trees for compact district
   try { buildBackdrop(scene, terrainHeight); } catch (e) { console.warn('backdrop:', e); }
   try { buildStreetTrees(scene, terrainHeight, rng); } catch (e) { console.warn('street trees:', e); }
+  // HERO CORE compact district: new varied street-wall geometry from src/district.js
+  try { buildDistrict(scene, terrainHeight, 90909); } catch (e) { console.warn('district:', e); }
 
   return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count };
 }
