@@ -9,6 +9,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070912'/%3E%3Ctext x='32' y='43' font-family='Arial Black,Arial' font-size='28' font-weight='900' text-anchor='middle' fill='%2319e3ff'%3ESF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/hud.css">
+  <!-- PHASE-7 STORY: story mode overlay and cast portrait styles (src/story.js builds the overlay at boot). -->
+  <link rel="stylesheet" href="./css/story.css">
 </head>
 <body>
 <div id="app">
@@ -178,5 +180,9 @@
 <script src="./game.js"></script>
 <!-- PHASE-2 HUD hook (one line): src/hud.js upgrades the 3D turn sign, speedometer and rotating minimap. -->
 <script src="./src/hud.js"></script>
+<!-- PHASE-7 STORY: classic scripts, file:// safe, no build step. story.js injects the STORY button and its overlay. -->
+<script src="./src/story-data.js"></script>
+<script src="./src/story-portraits.js"></script>
+<script src="./src/story.js"></script>
 </body>
 </html>
