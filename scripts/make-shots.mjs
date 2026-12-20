@@ -152,9 +152,9 @@ const browser = await chromium.launch(launch);
     await page.waitForTimeout(600);
     await page.evaluate(() => { const R = window.__sfu.race; if (R) R.rivals.forEach((rv) => { rv.finished = true; rv.s = -9000; }); });
     await pose(-2453, 3455, 1.92, 3, 'twinpeaks');      // Twin Peaks Blvd at the summit, looking to downtown
-    await pose(47, -1787, 0.15, 4, 'russianhill');       // Hyde St at the Russian Hill summit, downhill to the bay
+    await pose(47, -1787, 3.29, 4, 'russianhill');       // Hyde St at the Russian Hill summit, looking down the hill to the south
     await pose(46, -1886, 2.03, 3, 'lombard');           // Lombard St at Hyde St, east down the hill
-    { const x = 4450, z = -1640; await pose(x, z, Math.atan2(6500 - x, -2870 - z), 6, 'baybridge'); }
+    { await pose(4487, -1492, Math.atan2(6510 - 4487, -2874 + 1492), 6, 'baybridge'); } // Bay Bridge deck, looking east to Oakland
     await pose(2798, -477, -2.67, 4, 'wet-night');       // The Embarcadero south, wet night street
     await page.evaluate(() => {
       const S = window.__sfu, j = S.JUMPS[0];
