@@ -14,6 +14,7 @@ export { startRaceNow, startFreeRoam };
 import { initGuide, updateGuide } from './guide.js';
 import { initFun, funReset, funPop } from './fun.js';
 import { initSoundUI } from './soundui.js'; // PHASE6
+import { initRevTest } from './revtest.js'; // PHASE6
 
 export const $ = (id) => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -490,6 +491,7 @@ function boot() {
   applyDaylight();
   setMusic('fogline');
   initSoundUI({ audio, save, writeSave, updateToggleLabels, ensureAudio }); // PHASE6
+  initRevTest({ audio, save, cars: D.CARS, carById: D.CAR_BY_ID }); // PHASE6
   requestAnimationFrame(frame);
   window.__sfu = {
     save, player, audio, world,
