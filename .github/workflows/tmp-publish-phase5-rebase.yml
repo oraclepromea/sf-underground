@@ -1,0 +1,35 @@
+name: Temporary publish phase-5-rebase
+
+on:
+  push:
+    branches: [tmp-publish-phase5-rebase]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build rebased tree
+        run: |
+          cp tmp/patch.diff /tmp/patch.diff
+          git fetch origin main phase-5-world
+          git checkout -B phase-5-rebase 28f7898d060d96e62796c9eb66bc5ce610f8f712
+          git checkout origin/phase-5-world -- .github/workflows/build.yml CREDITS.md LICENSES.md screenshots scripts tests/phase5-world.mjs src/air.js src/facades.js src/jumps.js src/landmarks5.js src/roofs.js src/sfbridge.js src/sfcoord.js src/sfdem-data.js src/sfdem.js src/wet.js
+          git apply /tmp/patch.diff
+      - run: npm ci
+      - run: npm run build
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; else git commit -m "Rebase Phase 5 onto P0 main (28f7898): hills, jumps, facades, wet roads, landmarks, rebuilt bundle"; fi
+          git push origin HEAD:refs/heads/phase-5-rebase --force
