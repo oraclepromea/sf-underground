@@ -203,7 +203,7 @@ export function startRaceNow(kind, def) {
 
 export function startFreeRoam() {
   ensureAudio(); clearRace(); ensurePlayerVisual(); funReset();
-  Object.assign(player, { x: 1273, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
+  Object.assign(player, { x: 10, z: 7, yaw: 1.72, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
   player.lastGood = { x: player.x, z: player.z, yaw: player.yaw };
   player.stats = D.computeStats(D.CAR_BY_ID[save.carId], save.cars[save.carId].mods);
   const traffic = spawnTraffic(22, player.x, player.z);

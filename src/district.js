@@ -1331,7 +1331,7 @@ function addOverheadCables(root, rng, terrainHeight) {
 }
 
 // ---- building placement with overlap avoidance (grid + fallback)
-function placeBuildings(root, rng, terrainHeight, models) {
+function placeBuildings(root, rng, terrainHeight, models, opts = {}) {
   const count = 260 + rng.int(0, 120); // ~260-380 buildings
   const placed = [];
   const GRID = 14;
@@ -1364,7 +1364,16 @@ function placeBuildings(root, rng, terrainHeight, models) {
           if (cellOccupied(gx + dx, gz + dz, r)) overlap = true;
         }
       }
-      if (!overlap && inCore(b.x, b.z) && terrainHeight(b.x, b.z) > 0.3) {
+      // keep buildings off the road corridor (test centre, corners and edge midpoints, 1.2 m clearance)
+      let onRoad = false;
+      if (opts.onStreet) {
+        const hw = b.w / 2 + 1.2, hd = b.d / 2 + 1.2;
+        const probes = [[0, 0], [-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [0, -hd], [0, hd], [-hw, 0], [hw, 0]];
+        for (const pr of probes) { if (opts.onStreet(b.x + pr[0], b.z + pr[1], 0.8)) { onRoad = true; break; } }
+      }
+      // keep the free-roam spawn area clear
+      if (Math.hypot(b.x - 10, b.z - 7) < 14 + Math.max(b.w, b.d) / 2) onRoad = true;
+      if (!overlap && !onRoad && inCore(b.x, b.z) && terrainHeight(b.x, b.z) > 0.3) {
         placedOk = true;
         const k = cellKey(b.x, b.z);
         let arr = gridCells.get(k);
@@ -1378,7 +1387,8 @@ function placeBuildings(root, rng, terrainHeight, models) {
         const sc = (CORE_HALF * 2) / Math.ceil(Math.sqrt(count));
         const gx2 = ((i % Math.ceil(CORE_HALF / sc)) - Math.ceil(CORE_HALF / (2 * sc))) * sc + (rng.next() - 0.5) * sc * 0.4;
         const gz2 = ((Math.floor(i / Math.ceil(CORE_HALF / sc)) % Math.ceil(CORE_HALF / sc)) - Math.ceil(CORE_HALF / (2 * sc))) * sc + (rng.next() - 0.5) * sc * 0.4;
-        if (inCore(gx2, gz2) && terrainHeight(gx2, gz2) > 0.3) {
+        const fRoad = opts.onStreet ? (opts.onStreet(gx2, gz2, Math.max(b.w, b.d) / 2 + 1.2)) : false;
+        if (!fRoad && inCore(gx2, gz2) && terrainHeight(gx2, gz2) > 0.3) {
           b.x = gx2; b.z = gz2;
           placedOk = true;
         }
@@ -1388,13 +1398,14 @@ function placeBuildings(root, rng, terrainHeight, models) {
 
     if (!placedOk) continue;
     buildBuilding(b, root, rng, terrainHeight, models);
+    if (opts.addBox) opts.addBox(b.x, b.z, b.w / 2 + 0.15, b.d / 2 + 0.15);
     placed.push(b);
   }
   return placed;
 }
 
 // ---- district root
-export function buildDistrict(scene, terrainHeight, rndSeed = 90909) {
+export function buildDistrict(scene, terrainHeight, rndSeed = 90909, opts = {}) {
   const root = new THREE.Group();
   root.name = 'hero-core-district';
   root.frustumCulled = false;
@@ -1403,7 +1414,7 @@ export function buildDistrict(scene, terrainHeight, rndSeed = 90909) {
   const models = (window.SFU_DISTRICT_MODELS || {}) ;
 
   // Lay the compact-district street wall inside CORE_HALF (~700 m across, same area as herocore buildDistrict).
-  placeBuildings(root, rng, terrainHeight, models);
+  placeBuildings(root, rng, terrainHeight, models, opts);
 
   // Street props
   addStreetProps(root, rng, terrainHeight);
@@ -1411,8 +1422,7 @@ export function buildDistrict(scene, terrainHeight, rndSeed = 90909) {
   // Road surface + markings
   addSurfaceMarkings(root, rng, terrainHeight);
 
-  // Overhead cables
-  addOverheadCables(root, rng, terrainHeight);
+  // Overhead cables removed: the thin line marks read as stray white dashes in game
 
   scene.add(root);
   return { root, buildings: [] };

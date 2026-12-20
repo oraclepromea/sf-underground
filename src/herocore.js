@@ -321,8 +321,8 @@ function genBuilding(rnd, terrainHeightAt) {
 
 // Generate all buildings for the district
 import { buildDistrict as buildDistrictNew } from './district.js';
-export function buildDistrict(scene, terrainHeight, rndSeed) {
-  return buildDistrictNew(scene, terrainHeight, rndSeed);
+export function buildDistrict(scene, terrainHeight, rndSeed, opts) {
+  return buildDistrictNew(scene, terrainHeight, rndSeed, opts);
 }
 
 function buildDistrictOld(scene, terrainHeight, rndSeed) {
