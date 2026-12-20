@@ -1,0 +1,44 @@
+name: QA gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install game dependencies
+        run: npm ci
+      - name: Install Playwright Chromium (test only)
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Build bundles from src
+        run: npm run build
+      - name: Run QA gate from file://
+        run: node tests/qa/run-all.mjs
+      - name: Print QA report
+        if: always()
+        run: cat tests/qa/REPORT.md
+      - name: Upload QA report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-gate-report
+          path: |
+            tests/qa/REPORT.md
+            tests/qa/report.json
+            tests/qa/perf-history.json
+            screenshots/qa/
+            screenshots/qa-regress/
+          if-no-files-found: ignore
