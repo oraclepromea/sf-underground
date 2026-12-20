@@ -9,6 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070912'/%3E%3Ctext x='32' y='43' font-family='Arial Black,Arial' font-size='28' font-weight='900' text-anchor='middle' fill='%2319e3ff'%3ESF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/style.css">
   <link rel="stylesheet" href="./css/hud.css">
+  <!-- PHASE6 --><link rel="stylesheet" href="./css/sound.css">
 </head>
 <body>
 <div id="app">
@@ -23,31 +24,21 @@
       <div id="hud-event">EVENT</div>
       <div id="hud-sub"><span id="hud-pos">1/2</span><span id="hud-cp"></span></div>
       <div id="hud-bar"><i id="hud-bar-fill"></i></div>
-      <div id="hud-timer">
-        <span class="tlabel">TIME</span>
-        <span id="hud-time">0:00.00</span>
-        <div id="hud-timebar"><i id="hud-timebar-fill"></i></div>
-      </div>
+      <div id="nav-row"><span id="navdist"></span><span id="turnwarn"></span></div>
     </div>
-    <div id="hud-tc"><div id="boost-tag">NITRO</div></div>
-    <div id="hud-arrow">
-      <span id="hud-arrow-icon" aria-hidden="true"><svg viewBox="0 0 100 100" focusable="false"><defs><linearGradient id="haG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6fcff"/><stop offset=".42" stop-color="#4fdcff"/><stop offset="1" stop-color="#0a7cff"/></linearGradient></defs><path d="M52 18 L90 50 L52 82 L52 65 L18 65 L18 35 L52 35 Z" transform="translate(0,8)" fill="#03163a" opacity=".9"/><path d="M52 10 L92 48 L52 86 L52 66 L16 66 L16 30 L52 30 Z" fill="url(#haG)" stroke="#eafcff" stroke-width="4" stroke-linejoin="round"/><path d="M55 22 L80 46 L55 46 Z" fill="#ffffff" opacity=".4"/></svg></span>
-      <span id="hud-arrow-label"><em>NEXT GATE</em><b id="hud-arrow-dist">0 m</b></span>
+    <div id="hud-tc">
+      <div id="hud-time">0:00.00</div>
+      <div id="boost-tag">NITRO</div>
     </div>
-    <div id="turnwarn"></div>
-    <div id="turncd"></div>
     <div id="hud-tr">
-      <div id="mm-wrap"><canvas id="hud-map" width="512" height="512" aria-label="Minimap"></canvas><canvas id="minimap" width="168" height="168"></canvas></div>
+      <div id="mm-wrap"><canvas id="minimap" width="168" height="168"></canvas></div>
       <button id="btn-pause" aria-label="Pause">❚❚</button>
     </div>
     <div id="hud-br">
+      <canvas id="tacho" width="360" height="360" aria-hidden="true"></canvas>
       <div id="style"><span id="style-val">$0</span><small id="style-pts">0 PTS</small></div>
-      <div id="speedo-cluster">
-        <canvas id="hud-speedo" width="640" height="640" aria-hidden="true"></canvas>
-        <canvas id="tacho" width="360" height="360" aria-hidden="true"></canvas>
-      </div>
       <div id="speedo"><span id="speed-val">0</span><span class="unit">KM/H</span><span id="gear">N</span></div>
-      <div id="nitro"><span>N₂O</span><div class="bar"><i id="nitro-fill"></i></div></div>
+      <div id="nitro"><span>NITRO</span><div class="bar"><i id="nitro-fill"></i></div></div>
     </div>
     <div id="hud-bl">
       <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>R</b> RESET · <b>ESC</b> PAUSE</div>
@@ -66,6 +57,8 @@
     </div>
     <div id="combo"><span id="combo-label">COMBO</span><span id="combo-mult">x1</span><div class="cbar"><i id="combo-fill"></i></div></div>
     <div id="popups"></div>
+    <div id="hud-arrow"><span id="hud-arrow-icon">&#x27A4;</span><span id="hud-arrow-label">NEXT GATE <b id="hud-arrow-dist">0 m</b></span></div>
+    <div id="turncd"></div>
     <div id="wrongway">WRONG WAY</div>
     <div id="upgrade" class="hidden">
       <div class="upg-head">
@@ -77,6 +70,12 @@
     </div>
     <div id="countdown"></div>
     <div id="toast"></div>
+    <!-- PHASE6: in-race radio pill (track name, previous / next) -->
+    <div id="radio-hud" aria-label="Radio">
+      <button id="radio-hud-prev" type="button" aria-label="Previous track" title="Previous track">&#x23EE;</button>
+      <span class="rh-tag">RADIO</span><span id="radio-hud-title">FOGLINE</span>
+      <button id="radio-hud-next" type="button" aria-label="Next track" title="Next track">&#x23ED;</button>
+    </div>
   </div>
 
   <!-- ============================ MENU -->
@@ -103,7 +102,7 @@
         <div><span>RANK</span><b id="menu-rank">NOBODY</b></div>
         <div><span>RIDE</span><b id="menu-car">HONDA CIVIC TYPE R</b></div>
       </div>
-      <div class="menu-credit">Real San Francisco streets &middot; Map data &copy; OpenStreetMap contributors (ODbL) &middot; Textures ambientCG (CC0) &middot; Engine audio: original procedural synth (no recordings)</div>
+      <div class="menu-credit">Real San Francisco streets &middot; Map data &copy; OpenStreetMap contributors (ODbL) &middot; Textures ambientCG (CC0) &middot; Sound: recorded CC0 / CC-BY pack (public/sounds, public/music) with original synth fallback &middot; Credits: public/sounds/CREDITS.md</div>
     </div>
   </section>
 
@@ -162,9 +161,42 @@
   </section>
 
   <!-- ============================ AUDIO BAR -->
+  <!-- PHASE6: radio prev/next + sound settings button -->
   <div id="audiobar">
+    <button id="radio-prev" class="a-chip a-ic" aria-label="Previous track" title="Previous track">&#x23EE;</button>
     <button id="btn-music" class="a-chip">♪ <span id="music-name">FOGLINE</span></button>
+    <button id="radio-next" class="a-chip a-ic" aria-label="Next track" title="Next track">&#x23ED;</button>
     <button id="btn-sfx" class="a-chip">SFX ON</button>
+    <button id="btn-sound" class="a-chip" aria-label="Sound settings" title="Sound settings">SOUND</button>
+  </div>
+
+  <!-- ============================ SOUND PANEL (PHASE6) -->
+  <div id="sound-panel" class="hidden" role="dialog" aria-label="Sound settings">
+    <div class="sp-head"><b>SOUND</b><button id="btn-mute" class="sp-mini" type="button">MUTE</button><button id="sound-close" class="sp-mini" type="button" aria-label="Close sound settings">&#x2715;</button></div>
+    <div class="sp-sliders">
+      <label><span>MASTER</span><input id="vol-master" type="range" min="0" max="100" step="1" value="85" aria-label="Master volume"><b id="val-master">85%</b></label>
+      <label><span>MUSIC</span><input id="vol-music" type="range" min="0" max="100" step="1" value="60" aria-label="Music volume"><b id="val-music">60%</b></label>
+      <label><span>ENGINE</span><input id="vol-engine" type="range" min="0" max="100" step="1" value="90" aria-label="Engine volume"><b id="val-engine">90%</b></label>
+      <label><span>EFFECTS</span><input id="vol-effects" type="range" min="0" max="100" step="1" value="80" aria-label="Effects volume"><b id="val-effects">80%</b></label>
+    </div>
+    <div class="sp-now"><span class="rh-tag">NOW PLAYING</span><b id="radio-now">FOGLINE</b><small id="radio-genre">RADIO</small></div>
+    <div class="sp-radio">
+      <button id="radio-auto" class="sp-mini" type="button">RADIO: AUTO</button>
+      <span class="sp-hint">♪ / M: MUSIC ON-OFF</span>
+    </div>
+    <div id="radio-list"></div>
+    <div class="sp-local">
+      <div class="sp-sub">YOUR MUSIC (music/ FOLDER)</div>
+      <div class="sp-row">
+        <button id="music-pick-btn" class="sp-mini" type="button">ADD FILES</button>
+        <button id="music-dir-btn" class="sp-mini" type="button">ADD FOLDER</button>
+        <button id="btn-scan" class="sp-mini" type="button">SCAN AUDIO PACK</button>
+      </div>
+      <input id="music-pick" type="file" accept="audio/*,.mp3,.ogg,.oga,.wav,.m4a,.aac,.flac,.opus" multiple hidden>
+      <input id="music-dir" type="file" webkitdirectory directory multiple hidden>
+      <div id="music-local-info" class="sp-hint">DROP MP3s HERE OR USE ADD FOLDER</div>
+    </div>
+    <div id="sound-status" class="sp-status">AUDIO PACK NOT FOUND - SYNTH VOICES ACTIVE</div>
   </div>
 
   <!-- ============================ LOADING -->
@@ -176,7 +208,5 @@
 <!-- Classic scripts only, so the game runs from file:// with no server and no build step. -->
 <script src="./vendor/three-bundle.js"></script>
 <script src="./game.js"></script>
-<!-- PHASE-2 HUD hook (one line): src/hud.js upgrades the 3D turn sign, speedometer and rotating minimap. -->
-<script src="./src/hud.js"></script>
 </body>
 </html>
