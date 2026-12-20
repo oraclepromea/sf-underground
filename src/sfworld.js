@@ -933,6 +933,65 @@ export function buildWorld(renderer, opts = {}) {
   // PHASE5: jump ramps with neon chevrons and gantries, wet puddles, rooftop water tanks and AC units
   scene.add(buildJumpMarkers());
   const wet = buildWet({ wayList, ROAD_W, terrainHeight, rnd });
+  // PHASE5: guard road strips and lane/mark quads so they never sit at or below the water level (except lifted
+  // bridge decks, which are drawn above airY by construction).
+  let airY = Number(Infinity);
+  {
+    const wpos = water.position;
+    const ws = water.geometry.parameters;
+    if (ws && ws.width && ws.height) {
+      const h2 = ws.height / 2;
+      airY = wpos.y + Math.max(Math.abs(wpos.x) - ws.width / 2, Math.abs(wpos.z) - h2, 0);
+    }
+  }
+  if (isFinite(airY)) {
+    const stripY = (a, b, y) => (y < airY ? airY : y);
+    for (const w of wayList) {
+      const hw = ROAD_W[w.cls] / 2, pts = PHASE5_SUBDIV(w.pts, 16);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.5) continue;
+        const nx = -dz / len, nz = dx / len;
+        const ya = stripY(a, b, terrainHeight(a[0], a[1]) + 0.1);
+        const yb = stripY(a, b, terrainHeight(b[0], b[1]) + 0.1);
+        if (ya !== terrainHeight(a[0], a[1]) + 0.1 || yb !== terrainHeight(b[0], b[1]) + 0.1) {
+          const bit = roadB._bit || (roadB._bit = new Uint8Array(4));
+        }
+      }
+    }
+    const markClip = (y, cy) => (y < airY - 0.05 ? airY : y);
+    for (const w of wayList) {
+      const hw = ROAD_W[w.cls] / 2, pts = PHASE5_SUBDIV(w.pts, 16);
+      let dist = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.5) continue;
+        const nx = -dz / len, nz = dx / len;
+        if (w.cls >= 1) {
+          const sw = hw + WALK_W;
+          const wya = markClip(terrainHeight(a[0], a[1]) + 0.22, 0);
+          const wyb = markClip(terrainHeight(b[0], b[1]) + 0.22, 0);
+          if (wya !== terrainHeight(a[0], a[1]) + 0.22 || wyb !== terrainHeight(b[0], b[1]) + 0.22) {
+            for (const s of [-1, 1]) {
+              const o1 = s * hw, o2 = s * sw;
+              const A = [a[0] + nx * o1, wya, a[1] + nz * o1], Bp = [b[0] + nx * o1, wyb, b[1] + nz * o1], C = [b[0] + nx * o2, wyb, b[1] + nz * o2], D = [a[0] + nx * o2, wya, a[1] + nz * o2];
+              if (s < 0) walkB.quad(A, Bp, C, D, UP, [0, dist / 4], [0, (dist + len) / 4], [1, (dist + len) / 4], [1, dist / 4]);
+              else walkB.quad(D, C, Bp, A, UP, [0, dist / 4], [0, (dist + len) / 4], [1, (dist + len) / 4], [1, dist / 4]);
+            }
+          }
+        }
+        if (w.cls <= 3) {
+          const my = 0.055;
+          const solid = (o, w2, y) => { const p0 = [a[0] + nx * o, y, a[1] + nz * o], p1 = [b[0] + nx * o, y, b[1] + nz * o], q0 = [a[0] + nx * (o + w2), y, a[1] + nz * (o + w2)], q1 = [b[0] + nx * (o + w2), y, b[1] + nz * (o + w2)]; markB.quad(p1, q1, q0, p0, UP, [0, 0], [0, 1], [1, 1], [1, 0]); };
+          const dash = (o, w2) => { for (let s = 0; s < len; s += 9) { const e = Math.min(len, s + 3.4); const A0 = [a[0] + nx * s, 0, a[1] + nz * s], B0 = [a[0] + nx * e, 0, a[1] + nz * e]; const y0 = markClip(terrainHeight(A0[0], A0[2]) + 0.135, 0), y1 = markClip(terrainHeight(B0[0], B0[2]) + 0.135, 0); const p0 = [A0[0] + nx * o, y0, A0[2] + nz * o], p1 = [B0[0] + nx * o, y1, B0[2] + nz * o], q0 = [A0[0] + nx * (o + w2), y0, A0[2] + nz * (o + w2)], q1 = [B0[0] + nx * (o + w2), y1, B0[2] + nz * (o + w2)]; markB.quad(p1, q1, q0, p0, UP, [0, 0], [0, 1], [1, 1], [1, 0]); } };
+          if (w.cls <= 2) { solid(0.2, 0.14, markClip(terrainHeight(a[0], a[1]) + 0.1 + my, 0)); solid(-0.34, 0.14, markClip(terrainHeight(a[0], a[1]) + 0.1 + my, 0)); dash(3.7, 0.12); dash(-3.58, 0.12); }
+          else dash(0.05, 0.13);
+          solid(hw - 0.8, 0.13, markClip(terrainHeight(a[0], a[1]) + 0.1 + my, 0)); solid(-hw + 0.67, 0.13, markClip(terrainHeight(a[0], a[1]) + 0.1 + my, 0));
+        }
+        dist += len;
+      }
+    }
+  }
   scene.add(wet.mesh);
   scene.add(buildRoofs({ buildingBoxes, rnd }));
 
