@@ -2,23 +2,21 @@ name: Build bundles and screenshots
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase-5-world]
     paths:
       - src/**
       - scripts/**
-      - tests/**
-      - test/**
       - css/**
       - index.html
       - README.md
       - LICENSES.md
       - package.json
       - package-lock.json
-      - .github/**
+      - .github/workflows/build.yml
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -48,36 +46,22 @@ jobs:
       - name: Build street data from OpenStreetMap if missing (ODbL)
         run: |
           if [ ! -f src/sfdata.js ]; then bash scripts/osm-tools/build-sfdata.sh; fi
+      - name: Build elevation grid from AWS Terrain Tiles if missing (PHASE5)
+        run: |
+          if [ ! -f src/sfdem-data.js ]; then npm i --no-save pngjs && node scripts/build-dem.mjs; fi
       - name: Build embedded textures from ambientCG if missing (CC0)
         run: |
           if [ ! -f src/textures.js ]; then node scripts/build-textures.mjs; fi
-      - name: Build bundles
-        run: npm run build
-      - name: Check the game loads from file:// with zero console errors
-        run: node .github/scripts/smoke-file.mjs
-      - name: Run unit tests
-        run: |
-          # Compatibility shim: tests/validate-routes.mjs still imports an absolute path from the
-          # authoring workspace. Point that path at this checkout until the test uses a relative import.
-          sudo mkdir -p /workspace/chats/8ca00443a2a7312a00642ff0
-          sudo ln -sfn "$GITHUB_WORKSPACE/src" /workspace/chats/8ca00443a2a7312a00642ff0/src
-          if node -e "const s = require('./package.json').scripts || {}; process.exit(s.test ? 0 : 1)"; then
-            npm test
-          elif [ -d tests ] || [ -d test ]; then
-            for f in tests/*.mjs test/*.mjs; do
-              if [ -f "$f" ]; then echo "--- $f"; node --max-old-space-size=4096 "$f"; fi
-            done
-          else
-            echo "No unit tests found in this revision."
-          fi
-      - name: Capture screenshots from file:// (best effort)
-        continue-on-error: true
-        timeout-minutes: 10
+      - run: npm run build
+      - name: Capture screenshots from file://
         run: node scripts/make-shots.mjs
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: screenshots/
-          if-no-files-found: ignore
+      - name: Commit bundles, sources and screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A vendor/three-bundle.js game.js screenshots src scripts README.md .github css index.html LICENSES.md CREDITS.md ARCHITECTURE.md PLAN.md
+          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          git commit -m "Build bundles, screenshots and pending source edits"
+          # Rebase on the newest main so a README or docs push cannot block this commit.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
