@@ -102,7 +102,7 @@
         <div><span>RANK</span><b id="menu-rank">NOBODY</b></div>
         <div><span>RIDE</span><b id="menu-car">HONDA CIVIC TYPE R</b></div>
       </div>
-      <div class="menu-credit">Real San Francisco streets &middot; Map data &copy; OpenStreetMap contributors (ODbL) &middot; Textures ambientCG (CC0) &middot; Sound: recorded CC0 / CC-BY pack (public/sounds, public/music) with original synth fallback &middot; Credits: public/sounds/CREDITS.md</div>
+      <div class="menu-credit">Real San Francisco streets &middot; Map data &copy; OpenStreetMap contributors (ODbL) &middot; Textures ambientCG (CC0) &middot; Sound: recorded CC0 / CC-BY pack (public/sounds, public/music) with original per-car synth fallback &middot; Credits: public/sounds/CREDITS.md &middot; CREDITS.md</div>
     </div>
   </section>
 
@@ -132,6 +132,16 @@
     <div id="garage-body">
       <aside id="garage-left" class="panel"></aside>
       <div id="garage-hint">DRAG TO SPIN</div>
+      <!-- PHASE6: garage rev test (Q10) - hear each car side by side -->
+      <div id="revtest" aria-label="Engine rev test">
+        <span class="rv-tag">REV TEST</span>
+        <button id="rv-prev" class="rv-btn" type="button" aria-label="Previous car">&#x2039;</button>
+        <b id="rv-car">HONDA CIVIC TYPE R</b>
+        <span id="rv-type" class="rv-type">INLINE-4 TURBO</span>
+        <button id="rv-next" class="rv-btn" type="button" aria-label="Next car">&#x203A;</button>
+        <button id="rv-hold" class="rv-btn rv-go" type="button">REV</button>
+        <button id="rv-auto" class="rv-btn rv-go" type="button">AUTO REV</button>
+      </div>
       <aside id="garage-right" class="panel"></aside>
     </div>
   </section>
