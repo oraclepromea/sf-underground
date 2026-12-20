@@ -499,7 +499,7 @@ function boot() {
     get paused() { return paused; },
     setDay(v) { save.day = !!v; writeSave(); applyDaylight(); },
     get day() { return !!save.day; },
-    ROUTES: D.ROUTES, CARS: D.CARS,
+    ROUTES: D.ROUTES, CARS: D.CARS, SPRINTS: D.SPRINTS, RIVALS: D.RIVALS, CHECKPOINTS: D.CHECKPOINTS,
     startById(kind, id) {
       if (kind === 'rival') startRaceNow('rival', D.RIVALS.find((r) => r.id === id) || D.RIVALS[0]);
       else if (kind === 'sprint') startRaceNow('sprint', D.SPRINTS.find((s) => s.id === id) || D.SPRINTS[0]);

@@ -113,6 +113,23 @@ function baseHeight(x, z) {
 }
 export function terrainHeight(x, z) { return baseHeight(x, z) + LIFT; }
 
+// Height of the rendered terrain mesh (coarse grid, ~30 m cells). It sits below terrainHeight() everywhere a road
+// runs: under bridges over water the land sinks, and grid vertices inside street corridors are pushed down so the
+// coarse triangles can never bulge up through the road ribbon or hide the car on hills.
+export function terrainMeshY(x, z) {
+  let y = baseHeight(x, z) - 0.3;
+  if (landFactor(x, z) < 0.95) {
+    if (segDist(x, z, GG_A, GG_B)[0] < 108) return -2.5;
+    if (segDist(x, z, BB_A, BB_B)[0] < 96) return -2.5;
+    for (const [a, b] of bridgeSegs()) {
+      if (x < Math.min(a[0], b[0]) - 60 || x > Math.max(a[0], b[0]) + 60 || z < Math.min(a[1], b[1]) - 60 || z > Math.max(a[1], b[1]) + 60) continue;
+      if (segDist(x, z, a, b)[0] < 58) return -2.5;
+    }
+  }
+  if (inRoadMask(x, z)) y = Math.min(y, baseHeight(x, z) - 2.2);
+  return y;
+}
+
 // ---------------------------------------------------------------- road classes
 export const ROAD_W = [26, 21, 22, 17, 14, 12, 10]; // full width in metres (real width x ~1.4 for racing)
 const WALK_W = 3.2;
@@ -127,7 +144,82 @@ export function sfWays() {
     for (let i = 4; i < raw.length; i += 2) { px += raw[i]; pz += raw[i + 1]; pts.push([px, pz]); }
     _ways.push({ cls, name, pts });
   }
+  healWays(_ways);
   return _ways;
+}
+// The baked OSM data splits ways into tiles, which leaves short gaps where a road is cut at a junction.
+// Close those gaps with straight connector segments so the road ribbon, the road corridor and the building
+// placement see one continuous street (the Mission Street gap at 22nd Street was 33 m wide before this).
+function healWays(ways) {
+  const key = (p) => Math.round(p[0]) + ',' + Math.round(p[1]);
+  const deg = new Map();
+  for (const w of ways) for (const p of [w.pts[0], w.pts[w.pts.length - 1]]) { const k = key(p); let set = deg.get(k); if (!set) deg.set(k, set = new Set()); set.add(w); }
+  const dang = [];
+  for (const w of ways) {
+    for (const which of [0, 1]) {
+      const p = which === 0 ? w.pts[0] : w.pts[w.pts.length - 1];
+      const k = key(p); if (deg.get(k).size !== 1) continue;
+      let near = false;
+      for (let dx = -3; dx <= 3 && !near; dx++) for (let dz = -3; dz <= 3 && !near; dz++) {
+        const s = deg.get((Math.round(p[0]) + dx) + ',' + (Math.round(p[1]) + dz));
+        if (s) for (const o of s) if (o !== w) { for (const q of [o.pts[0], o.pts[o.pts.length - 1]]) if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 3.0) near = true; if (near) break; }
+      }
+      if (near) continue;
+      const nb = which === 0 ? w.pts[1] : w.pts[w.pts.length - 2];
+      const dx = p[0] - nb[0], dz = p[1] - nb[1], L = Math.hypot(dx, dz) || 1;
+      dang.push({ w, p, dir: [dx / L, dz / L], cls: w.cls, name: w.name });
+    }
+  }
+  if (!dang.length) return;
+  // coarse grid of existing road segments, to check that a non-collinear gap sits at a crossing street
+  const cell = 64, grid = new Map();
+  ways.forEach((w) => { const hw = ROAD_W[w.cls] / 2; for (let i = 0; i < w.pts.length - 1; i++) { const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 0.5) continue; const seg = { w, ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len, hw }; const n = Math.max(1, Math.ceil(len / 24)); for (let k = 0; k <= n; k++) { const ci = Math.floor((a[0] + dx * k / n) / cell), cj = Math.floor((a[1] + dz * k / n) / cell); for (let ii = ci - 1; ii <= ci + 1; ii++) for (let jj = cj - 1; jj <= cj + 1; jj++) { const kk = ii + ',' + jj; let arr = grid.get(kk); if (!arr) grid.set(kk, arr = []); arr.push(seg); } } } });
+  const thirdNear = (x, z, ex) => {
+    const arr = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)); if (!arr) return false;
+    for (const s of arr) { if (ex.includes(s.w)) continue; let t = (x - s.ax) * s.ux + (z - s.az) * s.uz; t = Math.max(0, Math.min(s.len, t)); if (Math.hypot(x - (s.ax + s.ux * t), z - (s.az + s.uz * t)) - s.hw < 4) return true; }
+    return false;
+  };
+  const conns = [];
+  for (let ii = 0; ii < dang.length; ii++) for (let jj = ii + 1; jj < dang.length; jj++) {
+    const a = dang[ii], b = dang[jj]; if (a.w === b.w) continue;
+    const dx = b.p[0] - a.p[0], dz = b.p[1] - a.p[1], L = Math.hypot(dx, dz); if (L < 2 || L > 48) continue;
+    const ux = dx / L, uz = dz / L;
+    const al = a.dir[0] * ux + a.dir[1] * uz, bl = -(b.dir[0] * ux + b.dir[1] * uz);
+    const th = L <= 30 ? 0.66 : 0.8;
+    if (al < th || bl < th) continue;
+    const sameName = !!(a.name && b.name && a.name === b.name);
+    let ok = sameName;
+    if (!ok && L <= 18) ok = true;
+    if (!ok && L <= 42) ok = thirdNear((a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2, [a.w, b.w]);
+    if (ok) conns.push({ ii, jj, L, sameName, a, b });
+  }
+  conns.sort((x, y) => (y.sameName - x.sameName) || (x.L - y.L));
+  const used = new Set();
+  for (const c of conns) {
+    if (used.has(c.ii) || used.has(c.jj)) continue; used.add(c.ii); used.add(c.jj);
+    const a = c.a, b = c.b;
+    ways.push({ cls: Math.min(a.cls, b.cls), name: a.name || b.name, pts: [a.p.slice(), b.p.slice()], healed: true });
+  }
+  // Second pass: a main road end that is still cut at a junction (bend, or the other side is not a dead end)
+  // joins the nearest road end on land within 45 m.
+  const ends = [];
+  for (const w of ways) { if (w.healed) continue; ends.push({ w, p: w.pts[0] }, { w, p: w.pts[w.pts.length - 1] }); }
+  for (let ii = 0; ii < dang.length; ii++) {
+    if (used.has(ii)) continue;
+    const a = dang[ii]; if (a.cls > 4) continue;
+    const segDist = (w, x, z) => { let m = 1e9; for (let i = 0; i < w.pts.length - 1; i++) { const p = w.pts[i], q = w.pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz || 1; let t = ((x - p[0]) * dx + (z - p[1]) * dz) / l2; t = Math.max(0, Math.min(1, t)); m = Math.min(m, Math.hypot(x - (p[0] + dx * t), z - (p[1] + dz * t)) - ROAD_W[w.cls] / 2); } return m; };
+    let best = null, bd = 45;
+    for (const e of ends) {
+      if (e.w === a.w) continue;
+      const d = Math.hypot(e.p[0] - a.p[0], e.p[1] - a.p[1]); if (d < 10 || d >= bd) continue;
+      const mx = (a.p[0] + e.p[0]) / 2, mz = (a.p[1] + e.p[1]) / 2;
+      if (segDist(a.w, mx, mz) < -2 || segDist(e.w, mx, mz) < -2) continue; // would only retrace an existing road
+      best = e; bd = d;
+    }
+    if (!best) continue;
+    used.add(ii);
+    ways.push({ cls: a.cls, name: a.name || best.w.name, pts: [a.p.slice(), best.p.slice()], healed: true });
+  }
 }
 
 // ---------------------------------------------------------------- embedded textures
@@ -272,8 +364,11 @@ export function buildWorld(renderer, opts = {}) {
 
   // ---- colliders in a spatial hash
   const cell = 28, grid = new Map();
-  const addBox = (cx, cz, hx, hz) => {
+  // axis-aligned box (cx, cz, half-x, half-z). Buildings pass their street axes too (ou, ov) so the collider is a
+  // true oriented box: an AABB around a rotated building would bulge into the road at corners and crossings.
+  const addBox = (cx, cz, hx, hz, ax, az, hu, hv) => {
     const b = { cx, cz, hx, hz };
+    if (ax !== undefined) { b.ax = ax; b.az = az; b.bx = -az; b.bz = ax; b.hu = hu; b.hv = hv; }
     const x0 = Math.floor((cx - hx) / cell), x1 = Math.floor((cx + hx) / cell), z0 = Math.floor((cz - hz) / cell), z1 = Math.floor((cz + hz) / cell);
     for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = i + ',' + j; let a = grid.get(k); if (!a) { a = []; grid.set(k, a); } a.push(b); }
   };
@@ -283,6 +378,27 @@ export function buildWorld(renderer, opts = {}) {
     let hit = false, px = x, pz = z, nx = 0, nz = 0;
     const seen = new Set();
     const test = (b) => {
+      if (b.ax !== undefined) {
+        const dx = px - b.cx, dz = pz - b.cz;
+        let lu = dx * b.ax + dz * b.az, lv = dx * b.bx + dz * b.bz;
+        const pu = Math.abs(lu) - b.hu, pv = Math.abs(lv) - b.hv;
+        if (pu < r && pv < r) {
+          hit = true;
+          if (pu > 0 || pv > 0) {
+            // circle centre outside the rectangle: push out along the nearest face / corner
+            let qu = Math.max(-b.hu, Math.min(b.hu, lu)), qv = Math.max(-b.hv, Math.min(b.hv, lv));
+            let ex = lu - qu, ez = lv - qv; const d = Math.hypot(ex, ez) || 1; ex /= d; ez /= d;
+            const push = r - d; lu += ex * push; lv += ez * push;
+            nx = ex * b.ax + ez * b.bx; nz = ex * b.az + ez * b.bz;
+          } else {
+            // centre inside the rectangle: leave by the closest face
+            if (pu > pv) { const s = lu < 0 ? -1 : 1; lu += s * (r - pu); nx = s * b.ax; nz = s * b.az; }
+            else { const s = lv < 0 ? -1 : 1; lv += s * (r - pv); nx = s * b.bx; nz = s * b.bz; }
+          }
+          px = b.cx + b.ax * lu + b.bx * lv; pz = b.cz + b.az * lu + b.bz * lv;
+        }
+        return;
+      }
       const dx = px - b.cx, dz = pz - b.cz, ox = b.hx + r - Math.abs(dx), oz = b.hz + r - Math.abs(dz);
       if (ox > 0 && oz > 0) { hit = true; if (ox < oz) { const s = dx < 0 ? -1 : 1; px += s * ox; nx = s; nz = 0; } else { const s = dz < 0 ? -1 : 1; pz += s * oz; nx = 0; nz = s; } }
     };
@@ -313,11 +429,11 @@ export function buildWorld(renderer, opts = {}) {
   let poolsAdd = null, lampHeads = null;
 
   // ---- terrain mesh
-  const TB = { x0: -9200, x1: 4200, z0: -6800, z1: 6800 };
+  const TB = { x0: -9200, x1: 5000, z0: -6800, z1: 6800 };
   const tw = TB.x1 - TB.x0, td = TB.z1 - TB.z0, seg = mobile ? 230 : 430;
   const tg = new THREE.PlaneGeometry(tw, td, seg, seg); tg.rotateX(-Math.PI / 2);
   tg.translate((TB.x0 + TB.x1) / 2, 0, (TB.z0 + TB.z1) / 2);
-  { const pos = tg.attributes.position, uv = tg.attributes.uv; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, baseHeight(x, z) - 0.3); uv.setXY(i, x / 14, z / 14); } tg.computeVertexNormals(); }
+  { const pos = tg.attributes.position, uv = tg.attributes.uv; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, terrainMeshY(x, z)); uv.setXY(i, x / 14, z / 14); } tg.computeVertexNormals(); }
   const groundMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, map: T.sidewalk.color, normalMap: T.sidewalk.normal, roughnessMap: T.sidewalk.rough, roughness: 0.92, metalness: 0.04, envMapIntensity: 0.3 });
   const terrain = new THREE.Mesh(tg, groundMat); terrain.receiveShadow = true; scene.add(terrain);
   const water = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000), new THREE.MeshStandardMaterial({ color: 0x07101c, roughness: 0.07, metalness: 0.9, envMapIntensity: 1.9 }));
@@ -397,8 +513,10 @@ export function buildWorld(renderer, opts = {}) {
       for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const k = ii + ',' + jj; let arr = roadGrid.get(k); if (!arr) { arr = []; roadGrid.set(k, arr); } arr.push(s); }
     }
   }
+  // margin > 0 widens the road corridor, margin < 0 shrinks it (the point must be that far inside the corridor edge).
   const onStreet = (x, z, margin) => {
-    const i0 = Math.floor((x - margin) / rcell), i1 = Math.floor((x + margin) / rcell), j0 = Math.floor((z - margin) / rcell), j1 = Math.floor((z + margin) / rcell);
+    const rad = Math.max(0, margin);
+    const i0 = Math.floor((x - rad) / rcell), i1 = Math.floor((x + rad) / rcell), j0 = Math.floor((z - rad) / rcell), j1 = Math.floor((z + rad) / rcell);
     for (let ii = i0; ii <= i1; ii++) for (let jj = j0; jj <= j1; jj++) {
       const arr = roadGrid.get(ii + ',' + jj); if (!arr) continue;
       for (const s of arr) { let t = (x - s.ax) * s.ux + (z - s.az) * s.uz; t = Math.max(0, Math.min(s.len, t)); if (Math.hypot(x - (s.ax + s.ux * t), z - (s.az + s.uz * t)) < s.hw + margin) return true; }
@@ -424,7 +542,29 @@ export function buildWorld(renderer, opts = {}) {
     for (const d of DISTRICTS) if (Math.hypot(x - d.x, z - d.z) < d.r) return d;
     return null;
   };
-  const occ = new Set(), OCC = 16;
+  // placed-building hash: a candidate is rejected only when its footprint (plus a small alley gap) overlaps one
+  // that already stands there. The old code allowed one building per 16 m cell, which left holes in every street wall.
+  const occ = new Map(), OCC = 16, buildingBoxes = [];
+  const overlapsPlaced = (cx, cz, ax, az, bx, bz, hw2, hd2) => {
+    const rad = Math.hypot(hw2, hd2) + 1.0;
+    const i0 = Math.floor((cx - rad) / OCC), i1 = Math.floor((cx + rad) / OCC), j0 = Math.floor((cz - rad) / OCC), j1 = Math.floor((cz + rad) / OCC);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const arr = occ.get(i + ',' + j); if (!arr) continue;
+      for (const o of arr) {
+        const dx = cx - o.cx, dz = cz - o.cz;
+        // separating axis test on both buildings' axes; 0.8 m minimum alley between neighbours
+        let sep = false;
+        for (const [nx, nz] of [[ax, az], [bx, bz], [o.ax, o.az], [o.bx, o.bz]]) {
+          const r1 = hw2 * Math.abs(ax * nx + az * nz) + hd2 * Math.abs(bx * nx + bz * nz);
+          const r2 = o.hw2 * Math.abs(o.ax * nx + o.az * nz) + o.hd2 * Math.abs(o.bx * nx + o.bz * nz);
+          if (Math.abs(dx * nx + dz * nz) > r1 + r2 + 0.8) { sep = true; break; }
+        }
+        if (!sep) return true;
+      }
+    }
+    return false;
+  };
+  const placeBuilding = (o) => { const k = Math.floor(o.cx / OCC) + ',' + Math.floor(o.cz / OCC); let arr = occ.get(k); if (!arr) occ.set(k, arr = []); arr.push(o); buildingBoxes.push({ x: o.cx, z: o.cz, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, hw2: o.hw2, hd2: o.hd2, hx: o.hx, hz: o.hz, h: o.h }); };
   const reserved = [[37.7952, -122.4028, 46], [37.7897, -122.3967, 44], [37.8024, -122.4058, 40], [37.7955, -122.3937, 76], [37.7909, -122.4054, 30], [37.7762, -122.4326, 68], [37.7793, -122.4193, 72], [37.8029, -122.4483, 62], [37.7890, -122.3960, 60], [37.7860, -122.3890, 40], [37.8092, -122.4100, 40]].map(([lat, lon, r]) => { const [x, z] = LL(lat, lon); return [x, z, r]; });
   const nearReserved = (x, z) => { for (const [rx, rz, rr] of reserved) if (Math.hypot(x - rx, z - rz) < rr) return true; return false; };
   const DOWN = LL(37.7905, -122.4010);
@@ -445,11 +585,15 @@ export function buildWorld(renderer, opts = {}) {
           const cx = a[0] + dx * t + nx * side * (hw + WALK_W + bd / 2 + 0.4), cz = a[1] + dz * t + nz * side * (hw + WALK_W + bd / 2 + 0.4);
           if (cx < TB.x0 + 220 || cx > TB.x1 - 220 || cz < TB.z0 + 220 || cz > TB.z1 - 220) continue;
           if (terrainHeight(cx, cz) < 0.6 || nearReserved(cx, cz)) continue;
-          const key = Math.floor(cx / OCC) + ',' + Math.floor(cz / OCC); if (occ.has(key)) continue;
+          const axC = ux, azC = uz, bxC = nx * side, bzC = nz * side;
+          // the front face sits 0.4 m behind the sidewalk; only reject when the footprint overlaps a road corridor
+          // (negative margin = allowed to touch the kerb line), so street walls can be continuous.
           let blocked = false;
-          for (let su = -1; su <= 1 && !blocked; su++) for (let sv = -1; sv <= 1 && !blocked; sv++) { if (onStreet(cx + ux * su * bw / 2 + nx * side * sv * bd / 2, cz + uz * su * bw / 2 + nz * side * sv * bd / 2, 1.2)) blocked = true; }
+          for (let su = -1; su <= 1 && !blocked; su += 2) for (let sv = -1; sv <= 1 && !blocked; sv += 2) {
+            if (onStreet(cx + axC * su * bw / 2 + bxC * sv * bd / 2, cz + azC * su * bw / 2 + bzC * sv * bd / 2, -0.6)) blocked = true;
+          }
           if (blocked) continue;
-          occ.add(key);
+          if (overlapsPlaced(cx, cz, axC, azC, bxC, bzC, bw / 2, bd / 2)) continue;
           const dd = Math.hypot(cx - DOWN[0], cz - DOWN[1]);
           const dist = districtAt(cx, cz);
           let hMin = 8, hMax = 15, kind;
@@ -462,10 +606,12 @@ export function buildWorld(renderer, opts = {}) {
           if (h > 30 && !dist) kind = rnd() < 0.74 ? 'tower' : (rnd() < 0.5 ? 'concrete' : 'brick');
           const bucket = dist ? dist.bucket : kind;
           if (kind === 'tower' && bucket === 'tower' && rnd() < 0.35) kind = 'tower2';
-          const yBase = terrainHeight(cx, cz) - 0.8, top = yBase + h;
           const ax = ux, az = uz, bx = nx * side, bz = nz * side, hw2 = bw / 2, hd2 = bd / 2;
           const P = (su, sv) => [cx + ax * su * hw2 + bx * sv * hd2, cz + az * su * hw2 + bz * sv * hd2];
           const c00 = P(-1, -1), c10 = P(1, -1), c11 = P(1, 1), c01 = P(-1, 1);
+          // sit the base below the lowest corner so buildings on hills never float on the downhill side
+          const yBase = Math.min(terrainHeight(cx, cz), terrainHeight(c00[0], c00[1]), terrainHeight(c10[0], c10[1]), terrainHeight(c11[0], c11[1]), terrainHeight(c01[0], c01[1])) - 0.8, top = yBase + h;
+          placeBuilding({ cx, cz, ax, az, bx, bz, hw2, hd2, h });
           const B = city[bucket] || city[kind];
           const wall = (p, q, nX, nZ, uw) => {
             // edge direction must be n x up rotated: e = (nz, -nx)
@@ -482,7 +628,7 @@ export function buildWorld(renderer, opts = {}) {
           const R = city.roof, yT = top;
           const r0 = [c00[0], yT, c00[1]], r1 = [c01[0], yT, c01[1]], r2 = [c11[0], yT, c11[1]], r3 = [c10[0], yT, c10[1]];
           R.quad(r0, r1, r2, r3, UP, [0, 0], [0, 1], [1, 1], [1, 0]);
-          addBox(cx, cz, Math.abs(ax) * hw2 + Math.abs(bx) * hd2, Math.abs(az) * hw2 + Math.abs(bz) * hd2);
+          addBox(cx, cz, Math.abs(ax) * hw2 + Math.abs(bx) * hd2, Math.abs(az) * hw2 + Math.abs(bz) * hd2, ax, az, hw2 + 0.15, hd2 + 0.15);
         }
       }
     }
@@ -585,7 +731,7 @@ export function buildWorld(renderer, opts = {}) {
   const lm = addLandmarks({ scene, addBox, addCircle });
 
   // ---- minimap: full-city top-down map drawn once
-  const MM = { x0: -9000, x1: 4100, z0: -6600, z1: 6700, size: 1024 };
+  const MM = { x0: -9000, x1: 5000, z0: -6600, z1: 6700, size: 1024 };
   const mmKX = MM.size / (MM.x1 - MM.x0), mmKZ = MM.size / (MM.z1 - MM.z0);
   const mm = document.createElement('canvas'); mm.width = mm.height = MM.size;
   {
@@ -643,7 +789,7 @@ export function buildWorld(renderer, opts = {}) {
       for (let i = 0; i < poolLights.length; i++) { const l = poolLights[i], p = best[i] ? best[i][1] : null; if (p && !dayMode) { l.position.set(p[0], p[1] + 7, p[2]); l.intensity = 34; } else { l.intensity = 0; l.position.set(0, -100, 0); } }
     }
   }
-  return { scene, terrainHeight, addBox, addCircle, collideCircle, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight };
+  return { scene, terrainHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight };
 }
 
 // ---------------------------------------------------------------- landmarks

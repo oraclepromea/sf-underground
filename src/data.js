@@ -1,5 +1,6 @@
 // SF Underground - game data: cars, mods, routes, rivals, events.
 import { SF_ROUTES } from './sfdata.js';
+import { ROUTE_PTS_FIX } from './routefix.js';
 
 // Road grid lines: R(i) = -605 + 110*i for i = 0..11 (x = east, z = south, north is -z)
 export const R = (i) => -605 + 110 * i;
@@ -220,8 +221,10 @@ export const ROUTES = {};
 for (const id in SF_ROUTES) {
   const r = SF_ROUTES[id];
   // the Embarcadero Run starts at the Ferry Building and heads north along the piers
-  const pts = id === 'embarcadero' ? r.pts.slice().reverse() : r.pts;
-  ROUTES[id] = { pts, streets: r.streets.filter((s) => s && !/^unnamed/i.test(s)), len: r.len, spacing: Math.max(190, Math.min(340, Math.round(r.len / 9))), traffic: ROUTE_TRAFFIC[id] || 10, music: ROUTE_MUSIC[id] || 'rush' };
+  const base = ROUTE_PTS_FIX[id] || r.pts;
+  const pts = id === 'embarcadero' ? base.slice().reverse() : base;
+  let len = 0; for (let i = 0; i < pts.length - 1; i++) len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+  ROUTES[id] = { pts, streets: r.streets.filter((s) => s && !/^unnamed/i.test(s)), len: Math.round(len), spacing: Math.max(190, Math.min(340, Math.round(len / 9))), traffic: ROUTE_TRAFFIC[id] || 10, music: ROUTE_MUSIC[id] || 'rush' };
 }
 
 // ---------------------------------------------------------------- Race series: 14 named SF routes grouped by area

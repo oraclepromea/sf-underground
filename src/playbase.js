@@ -6,7 +6,7 @@ import { funCrash } from './fun.js';
 import { buildCar, disposeCar } from './car.js';
 import { terrainHeight } from './world.js';
 
-export const player = { x: 1283, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1 };
+export const player = { x: 1283, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1, lastGood: { x: 1283, z: -600, yaw: Math.PI } };
 let shake = 0, crashSfxCooldown = 0, playerVisSignature = '';
 export let sparks = null;
 
@@ -136,14 +136,23 @@ export function stepPlayer(dt, inp, now) {
     }
   }
   // real SF city bounds (projected metres)
-  const BX0 = -8700, BX1 = 4000, BZ0 = -6400, BZ1 = 6400;
+  const BX0 = -8700, BX1 = 4800, BZ0 = -6400, BZ1 = 6400;
   const lim = (v, lo, hi, key) => {
     if (v < lo) { if (key === 'x') { p.x = lo; if (p.vx < 0) { if (p.vx < -6) onPlayerCrash(-p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = lo; if (p.vz < 0) { if (p.vz < -6) onPlayerCrash(-p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
     if (v > hi) { if (key === 'x') { p.x = hi; if (p.vx > 0) { if (p.vx > 6) onPlayerCrash(p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = hi; if (p.vz > 0) { if (p.vz > 6) onPlayerCrash(p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
   };
   lim(p.x, BX0, BX1, 'x'); lim(p.z, BZ0, BZ1, 'z');
-  const fy = Math.sin(p.yaw), gy = Math.cos(p.yaw);
-  p.vF = p.vx * fy + p.vz * gy; p.vL = -p.vx * gy + p.vz * fy;
+  // Safety net: the car rides on the analytic ground height (wheels sample terrainHeight at 4 points in syncCar),
+  // so it can never fall in normal play. If a position ever ends up invalid (NaN, off the map, or under the
+  // water line because of a gap in the world), put it back on the last good spot on the road.
+  const gy = terrainHeight(p.x, p.z);
+  const valid = isFinite(p.x) && isFinite(p.z) && isFinite(gy) && gy > -0.6;
+  if (valid) { p.lastGood = { x: p.x, z: p.z, yaw: p.yaw }; }
+  else if (p.lastGood) {
+    p.x = p.lastGood.x; p.z = p.lastGood.z; p.yaw = p.lastGood.yaw; p.vx = 0; p.vz = 0; p.vF = 0; p.vL = 0; p.boosting = false;
+  }
+  const fy = Math.sin(p.yaw), gy2 = Math.cos(p.yaw);
+  p.vF = p.vx * fy + p.vz * gy2; p.vL = -p.vx * gy2 + p.vz * fy;
 }
 
 export function updateNitro(dt, inp) {

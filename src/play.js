@@ -168,6 +168,7 @@ export function startRaceNow(kind, def) {
   const route = buildRoute(routeDef), cps = checkpointsFor(route, routeDef);
   const p0 = route.sample(0), rx = -p0.dz, rz = p0.dx, startYaw = Math.atan2(p0.dx, p0.dz);
   Object.assign(player, { x: p0.x + rx * -2.8, z: p0.z + rz * -2.8, yaw: startYaw, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
+  player.lastGood = { x: player.x, z: player.z, yaw: player.yaw };
   player.stats = D.computeStats(D.CAR_BY_ID[save.carId], save.cars[save.carId].mods);
   let rivalDefs = [];
   if (kind === 'rival') rivalDefs = [{ name: def.name, car: def.car, f: def.f, look: def.look, kind: 'rival' }];
@@ -175,9 +176,9 @@ export function startRaceNow(kind, def) {
   const rivals = rivalDefs.map((rd, i) => makeRival(rd, route, p0, rx, rz, i));
   const traffic = spawnTraffic(routeDef.traffic, player.x, player.z);
   const gates = { next: null, finish: null, start: null };
-  gates.start = makeGate(0xffc24b, 22, 8.8, true); placeGate(gates.start, { x: p0.x, z: p0.z, yaw: startYaw });
-  gates.finish = makeGate(0xffc24b, 22, 8.8, true); placeGate(gates.finish, cps[cps.length - 1]);
-  gates.next = makeGate(0x19e3ff, 22, 8.8, false);
+  gates.start = makeGate(0xffc24b, 28, 8.8, true); placeGate(gates.start, { x: p0.x, z: p0.z, yaw: startYaw });
+  gates.finish = makeGate(0xffc24b, 28, 8.8, true); placeGate(gates.finish, cps[cps.length - 1]);
+  gates.next = makeGate(0x19e3ff, 28, 8.8, false);
   world.scene.add(gates.start, gates.finish, gates.next);
   if (kind === 'checkpoint') gates.start.visible = false;
   gates.next.visible = !!(cps[0] && !cps[0].finish);
@@ -195,6 +196,7 @@ export function startRaceNow(kind, def) {
 export function startFreeRoam() {
   ensureAudio(); clearRace(); ensurePlayerVisual(); funReset();
   Object.assign(player, { x: 1283, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
+  player.lastGood = { x: player.x, z: player.z, yaw: player.yaw };
   player.stats = D.computeStats(D.CAR_BY_ID[save.carId], save.cars[save.carId].mods);
   const traffic = spawnTraffic(22, player.x, player.z);
   race = { kind: 'free', def: { name: 'FREE ROAM', id: 'free', route: '' }, route: null, cps: [], nextCp: 0, playerS: 0, rivals: [], traffic, elapsed: 0, countdown: 0, state: 'run', timer: 0, timerMax: 0, gates: {}, pos: 1, finishPlace: 0, music: 'rush', cpFlash: 0, goShow: 0 };
@@ -318,7 +320,7 @@ function updateRace(dt, inpRaw, now) {
     if (r.nextCp < r.cps.length) {
       const cp = r.cps[r.nextCp];
       const dist = Math.hypot(player.x - cp.x, player.z - cp.z);
-      if (dist < (cp.finish ? 14.5 : 12.0)) {
+      if (dist < (cp.finish ? 16.0 : 15.0)) {
         if (cp.finish) { r.playerS = r.route.total; finishRace(); return; }
         r.nextCp++; r.cpFlash = 0.6; audio.chime();
         if (r.kind === 'checkpoint') { r.timer += r.def.bonus; r.lastCpBonus = r.def.bonus; toast(`CHECKPOINT +${r.def.bonus.toFixed(1)}s`); }
@@ -408,5 +410,6 @@ export function resetCarOnRoad() {
   const r = race; if (!r || !r.route) return;
   const p = r.route.sample(Math.max(0, r.playerS));
   player.x = p.x; player.z = p.z; player.yaw = Math.atan2(p.dx, p.dz); player.vx = 0; player.vz = 0; player.vF = 0; player.vL = 0;
+  player.lastGood = { x: player.x, z: player.z, yaw: player.yaw };
   cameraSnap();
 }
