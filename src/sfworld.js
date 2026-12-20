@@ -3,6 +3,15 @@
 import * as THREE from './three.js';
 import { SF_WAYS, SF_NAMES, SF_ORIGIN } from './sfdata.js';
 import { TEX } from './textures.js';
+// PHASE5 modules: real DEM heights, marked jumps, air is in air.js; facades, wet puddles, roofs, landmarks, extra roads
+import { demAt } from './sfdem.js';
+import { jumpLift, jumps, buildJumpMarkers } from './jumps.js';
+import { extraWays, EXTRA_LAND5 } from './sfbridge.js';
+import { buildFacadeMaterials } from './facades.js';
+import { buildWet } from './wet.js';
+import { buildRoofs } from './roofs.js';
+import { buildLandmarks5 } from './landmarks5.js';
+const PHASE5_SUBDIV = (pts, maxLen) => { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxLen)); for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return out; };
 
 // ---------------------------------------------------------------- projection helpers
 export const KX = SF_ORIGIN.kx, KZ = SF_ORIGIN.kz, LAT0 = SF_ORIGIN.lat, LON0 = SF_ORIGIN.lon;
@@ -42,6 +51,7 @@ const SHORE = [
 const EXTRA_LAND = [
   [37.8345, -122.4795, 700], // Marin headlands at the north end of the Golden Gate Bridge
   [37.8105, -122.3660, 320], // Yerba Buena Island (Bay Bridge)
+  ...EXTRA_LAND5, // PHASE5: Treasure Island, Yerba Buena, Oakland shore, Berkeley shore
 ];
 const shoreEdges = SHORE.map((p, i) => { const q = SHORE[(i + 1) % SHORE.length]; const dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz || 1; return [p, q, dx, dz, l2]; });
 
@@ -69,10 +79,14 @@ function inRoadMask(x, z) {
     const mark = (x, z) => { const i = Math.floor(x / 24), j = Math.floor(z / 24); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) _roadMask.add((i + a) + ',' + (j + b)); };
     // city streets only (motorways/trunks are bridges and freeways, they keep their own decks)
     for (const w of sfWays()) {
-      if (w.cls < 2 || w.cls > 5) continue;
+      // PHASE5: city streets plus freeways/bridge approaches on land (cls 0-1 over water keep their decks)
+      const cls = w.cls;
       for (let k = 0; k < w.pts.length - 1; k++) {
         const a = w.pts[k], b = w.pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(len / 16));
-        for (let t = 0; t <= n; t++) mark(a[0] + dx * t / n, a[1] + dz * t / n);
+        for (let t = 0; t <= n; t++) {
+          if (cls < 2 || cls > 5) { if (cls === 6 || landFactor(a[0] + dx * t / n, a[1] + dz * t / n) < 0.6) continue; }
+          mark(a[0] + dx * t / n, a[1] + dz * t / n);
+        }
       }
     }
   }
@@ -95,9 +109,9 @@ function bridgeSegs() {
   return _bridgeSegs;
 }
 function baseHeight(x, z) {
-  let h = 3.0;
-  for (const [hx, hz, s, a] of HILLS) { const dx = x - hx, dz = z - hz; h += a * Math.exp(-(dx * dx + dz * dz) / (2 * s * s)); }
-  h += 1.3 * Math.sin(x * 0.004) * Math.cos(z * 0.0037) + 1.4 * Math.sin(x * 0.011 + z * 0.006);
+  // PHASE5: real San Francisco elevation (DEM grid from AWS Terrain Tiles / SRTM / 3DEP): Nob Hill, Russian Hill,
+  // Telegraph Hill, Twin Peaks, Mount Sutro, Potrero, Pacific Heights, Lombard... real grades where SF has them.
+  let h = demAt(x, z) + 0.4;
   const land = inRoadMask(x, z) ? 1 : landFactor(x, z);
   let y = -4.5 + (h + 4.5) * land;
   const dg = segDist(x, z, GG_A, GG_B);
@@ -111,7 +125,7 @@ function baseHeight(x, z) {
   }
   return y;
 }
-export function terrainHeight(x, z) { return baseHeight(x, z) + LIFT; }
+export function terrainHeight(x, z) { return baseHeight(x, z) + LIFT + jumpLift(x, z); } // PHASE5: marked jump ramps
 
 // Height of the rendered terrain mesh (coarse grid, ~30 m cells). It sits below terrainHeight() everywhere a road
 // runs: under bridges over water the land sinks, and grid vertices inside street corridors are pushed down so the
@@ -126,7 +140,7 @@ export function terrainMeshY(x, z) {
       if (segDist(x, z, a, b)[0] < 58) return -2.5;
     }
   }
-  if (inRoadMask(x, z)) y = Math.min(y, baseHeight(x, z) - 2.2);
+  if (inRoadMask(x, z)) y = Math.min(y, baseHeight(x, z) - 4.2); // PHASE5: deeper sink keeps the coarse terrain below roads on steep real hills
   return y;
 }
 
@@ -144,6 +158,7 @@ export function sfWays() {
     for (let i = 4; i < raw.length; i += 2) { px += raw[i]; pz += raw[i + 1]; pts.push([px, pz]); }
     _ways.push({ cls, name, pts });
   }
+  for (const w of extraWays()) _ways.push(w); // PHASE5: Treasure Island, Yerba Buena, Oakland, Berkeley roads and spans
   healWays(_ways);
   return _ways;
 }
@@ -429,8 +444,8 @@ export function buildWorld(renderer, opts = {}) {
   let poolsAdd = null, lampHeads = null;
 
   // ---- terrain mesh
-  const TB = { x0: -9200, x1: 5000, z0: -6800, z1: 6800 };
-  const tw = TB.x1 - TB.x0, td = TB.z1 - TB.z0, seg = mobile ? 230 : 430;
+  const TB = { x0: -9200, x1: 12200, z0: -6800, z1: 6800 }; // PHASE5: extended east to Oakland / Berkeley
+  const tw = TB.x1 - TB.x0, td = TB.z1 - TB.z0, seg = mobile ? 220 : 500;
   const tg = new THREE.PlaneGeometry(tw, td, seg, seg); tg.rotateX(-Math.PI / 2);
   tg.translate((TB.x0 + TB.x1) / 2, 0, (TB.z0 + TB.z1) / 2);
   { const pos = tg.attributes.position, uv = tg.attributes.uv; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, terrainMeshY(x, z)); uv.setXY(i, x / 14, z / 14); } tg.computeVertexNormals(); }
@@ -449,7 +464,7 @@ export function buildWorld(renderer, opts = {}) {
     else B.quad(p0, q0, q1, p1, UP, [0, v0], [1, v0], [1, v1], [0, v1]);
   }
   for (const w of wayList) {
-    const hw = ROAD_W[w.cls] / 2, pts = w.pts;
+    const hw = ROAD_W[w.cls] / 2, pts = PHASE5_SUBDIV(w.pts, 16); // PHASE5: 16 m strips so roads hug the real hills
     let dist = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
@@ -495,7 +510,8 @@ export function buildWorld(renderer, opts = {}) {
       }
     }
   }
-  const roadMat = new THREE.MeshStandardMaterial({ map: T.asphalt.color, normalMap: T.asphalt.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: T.asphalt.rough, roughness: 0.55, metalness: 0.24, envMapIntensity: 1.0, color: 0xd2d6e0 });
+  // PHASE5: wet-look PBR asphalt (roughness / metalness / env are switched in setDaylight)
+  const roadMat = new THREE.MeshStandardMaterial({ map: T.asphalt.color, normalMap: T.asphalt.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: T.asphalt.rough, roughness: 0.42, metalness: 0.32, envMapIntensity: 1.25, color: 0xd2d6e0 });
   const roadMesh = new THREE.Mesh(roadB.geo(), roadMat); roadMesh.receiveShadow = true; scene.add(roadMesh);
   const walkMat = new THREE.MeshStandardMaterial({ map: T.sidewalk.color, normalMap: T.sidewalk.normal, roughnessMap: T.sidewalk.rough, roughness: 0.8, metalness: 0.06, envMapIntensity: 0.6, color: 0xb4b7c0 });
   const walkMesh = new THREE.Mesh(walkB.geo(), walkMat); walkMesh.receiveShadow = true; scene.add(walkMesh);
@@ -526,19 +542,21 @@ export function buildWorld(renderer, opts = {}) {
 
   // ---- buildings: each district gets its own wall material, height band and roof line
   const city = { brick: new MB(), stucco: new MB(), concrete: new MB(), tower: new MB(), roof: new MB(), brick2: new MB(), stucco2: new MB(), stucco3: new MB(), tower2: new MB() };
+  // PHASE5: varied facade buckets (procedural facade textures from facades.js)
+  for (const k of ['brickred', 'brownstone', 'victorian', 'warehouse', 'deco', 'glass', 'glasswarm', 'apart']) city[k] = new MB();
   const DISTRICTS = [
     // lat, lon, radius, kind, hMin, hMax, bucket
     [37.7905, -122.4010, 620, 'tower', 34, 120, 'tower'],      // Financial District
     [37.7890, -122.3960, 360, 'tower', 26, 86, 'tower2'],      // Transbay / SoMa towers
-    [37.7945, -122.4075, 300, 'brick2', 10, 17, 'brick2'],     // Chinatown
-    [37.8005, -122.4105, 330, 'stucco2', 9, 16, 'stucco2'],    // North Beach
-    [37.7780, -122.4000, 520, 'brick', 12, 26, 'brick'],       // SoMa warehouses
-    [37.7590, -122.4190, 760, 'stucco3', 7, 11, 'stucco3'],    // Mission
-    [37.7650, -122.4360, 520, 'stucco2', 8, 12, 'stucco2'],    // Castro / Haight
-    [37.8020, -122.4400, 560, 'stucco', 9, 15, 'stucco'],      // Marina / Pacific Heights
+    [37.7945, -122.4075, 300, 'brickred', 10, 17, 'brickred'],   // PHASE5 Chinatown: red brick with arched windows
+    [37.8005, -122.4105, 330, 'apart', 9, 16, 'apart'],          // North Beach: Italianate apartments with awnings
+    [37.7780, -122.4000, 520, 'warehouse', 12, 26, 'warehouse'], // SoMa: brick warehouses, tall multi-pane windows
+    [37.7590, -122.4190, 760, 'brownstone', 7, 11, 'brownstone'], // Mission: brownstone rows
+    [37.7650, -122.4360, 520, 'victorian', 8, 12, 'victorian'],  // Castro / Haight: Victorian bay windows
+    [37.8020, -122.4400, 560, 'victorian', 9, 15, 'victorian'],  // Marina / Pacific Heights: painted-lady rows
   ].map(([lat, lon, r, kind, hMin, hMax, bucket]) => { const [x, z] = LL(lat, lon); return { x, z, r, kind, hMin, hMax, bucket }; });
   const districtAt = (x, z) => {
-    if (x < -3200) return { kind: 'stucco', hMin: 7, hMax: 9.5, bucket: 'stucco2' }; // Sunset / Richmond row houses
+    if (x < -3200) return { kind: 'victorian', hMin: 7, hMax: 9.5, bucket: 'victorian' }; // PHASE5 Sunset / Richmond row houses
     for (const d of DISTRICTS) if (Math.hypot(x - d.x, z - d.z) < d.r) return d;
     return null;
   };
@@ -564,12 +582,12 @@ export function buildWorld(renderer, opts = {}) {
     }
     return false;
   };
-  const placeBuilding = (o) => { const k = Math.floor(o.cx / OCC) + ',' + Math.floor(o.cz / OCC); let arr = occ.get(k); if (!arr) occ.set(k, arr = []); arr.push(o); buildingBoxes.push({ x: o.cx, z: o.cz, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, hw2: o.hw2, hd2: o.hd2, hx: o.hx, hz: o.hz, h: o.h }); };
+  const placeBuilding = (o) => { const k = Math.floor(o.cx / OCC) + ',' + Math.floor(o.cz / OCC); let arr = occ.get(k); if (!arr) occ.set(k, arr = []); arr.push(o); buildingBoxes.push({ x: o.cx, z: o.cz, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, hw2: o.hw2, hd2: o.hd2, hx: o.hx, hz: o.hz, h: o.h, top: o.top, base: o.base }); };
   const reserved = [[37.7952, -122.4028, 46], [37.7897, -122.3967, 44], [37.8024, -122.4058, 40], [37.7955, -122.3937, 76], [37.7909, -122.4054, 30], [37.7762, -122.4326, 68], [37.7793, -122.4193, 72], [37.8029, -122.4483, 62], [37.7890, -122.3960, 60], [37.7860, -122.3890, 40], [37.8092, -122.4100, 40]].map(([lat, lon, r]) => { const [x, z] = LL(lat, lon); return [x, z, r]; });
   const nearReserved = (x, z) => { for (const [rx, rz, rr] of reserved) if (Math.hypot(x - rx, z - rz) < rr) return true; return false; };
   const DOWN = LL(37.7905, -122.4010);
   const TILE = 12;
-  const kinds = ['brick', 'stucco', 'stucco', 'concrete', 'tower'];
+  const kinds = ['brick', 'apart', 'stucco', 'brownstone', 'brickred', 'concrete', 'deco', 'tower']; // PHASE5
   for (const w of wayList) {
     if (w.cls < 2 || w.cls === 6) continue;
     const hw = ROAD_W[w.cls] / 2, pts = w.pts;
@@ -606,13 +624,14 @@ export function buildWorld(renderer, opts = {}) {
           if (h > 30 && !dist) kind = rnd() < 0.74 ? 'tower' : (rnd() < 0.5 ? 'concrete' : 'brick');
           const bucket = dist ? dist.bucket : kind;
           if (kind === 'tower' && bucket === 'tower' && rnd() < 0.35) kind = 'tower2';
+          if (kind === 'tower' && bucket === 'tower') kind = rnd() < 0.42 ? 'glass' : (rnd() < 0.5 ? 'glasswarm' : 'deco'); // PHASE5 varied towers
           const ax = ux, az = uz, bx = nx * side, bz = nz * side, hw2 = bw / 2, hd2 = bd / 2;
           const P = (su, sv) => [cx + ax * su * hw2 + bx * sv * hd2, cz + az * su * hw2 + bz * sv * hd2];
           const c00 = P(-1, -1), c10 = P(1, -1), c11 = P(1, 1), c01 = P(-1, 1);
           // sit the base below the lowest corner so buildings on hills never float on the downhill side
           const yBase = Math.min(terrainHeight(cx, cz), terrainHeight(c00[0], c00[1]), terrainHeight(c10[0], c10[1]), terrainHeight(c11[0], c11[1]), terrainHeight(c01[0], c01[1])) - 0.8, top = yBase + h;
-          placeBuilding({ cx, cz, ax, az, bx, bz, hw2, hd2, h });
-          const B = city[bucket] || city[kind];
+          placeBuilding({ cx, cz, ax, az, bx, bz, hw2, hd2, h, top: top + 0.5, base: yBase });
+          const B = city[kind] || city[bucket];
           const wall = (p, q, nX, nZ, uw) => {
             // edge direction must be n x up rotated: e = (nz, -nx)
             const ex = nZ, ez = -nX; const dot = (q[0] - p[0]) * ex + (q[1] - p[1]) * ez;
@@ -645,7 +664,8 @@ export function buildWorld(renderer, opts = {}) {
     tower: new THREE.MeshStandardMaterial({ map: T.facade.color, normalMap: T.facade.normal, roughnessMap: T.facade.rough, emissiveMap: T.facade.emissive, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.42, metalness: 0.42, envMapIntensity: 1.15, color: 0xffffff }),
     tower2: new THREE.MeshStandardMaterial({ map: T.facade.color, normalMap: T.facade.normal, roughnessMap: T.facade.rough, emissiveMap: emiCool2, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.3, metalness: 0.6, envMapIntensity: 1.3, color: 0xb8d0e8 }),
   };
-  for (const k of ['brick', 'brick2', 'stucco', 'stucco2', 'stucco3', 'concrete', 'tower', 'tower2']) { if (!city[k].p.length) continue; const m = new THREE.Mesh(city[k].geo(), bMat[k]); m.castShadow = false; m.receiveShadow = true; scene.add(m); }
+  Object.assign(bMat, buildFacadeMaterials(T)); // PHASE5: procedural facade materials
+  for (const k of ['brick', 'brick2', 'stucco', 'stucco2', 'stucco3', 'concrete', 'tower', 'tower2', 'brickred', 'brownstone', 'victorian', 'warehouse', 'deco', 'glass', 'glasswarm', 'apart']) { if (!city[k].p.length) continue; const m = new THREE.Mesh(city[k].geo(), bMat[k]); m.castShadow = false; m.receiveShadow = true; scene.add(m); }
   const roofMat = new THREE.MeshStandardMaterial({ map: T.concrete2.color, roughness: 0.92, metalness: 0.05, color: 0x2b2e35, envMapIntensity: 0.3 });
   scene.add(new THREE.Mesh(city.roof.geo(), roofMat));
 
@@ -729,6 +749,11 @@ export function buildWorld(renderer, opts = {}) {
 
   // ---- landmarks at their real coordinates
   const lm = addLandmarks({ scene, addBox, addCircle });
+  // PHASE5: jump ramps with neon chevrons and gantries, wet puddles, rooftop water tanks and AC units
+  scene.add(buildJumpMarkers());
+  const wet = buildWet({ wayList, ROAD_W, terrainHeight, rnd });
+  scene.add(wet.mesh);
+  scene.add(buildRoofs({ buildingBoxes, rnd }));
 
   // ---- minimap: full-city top-down map drawn once
   const MM = { x0: -9000, x1: 5000, z0: -6600, z1: 6700, size: 1024 };
@@ -763,11 +788,14 @@ export function buildWorld(renderer, opts = {}) {
     hemi.color.setHex(dayMode ? 0xbcd8ff : 0x3a5088); hemi.groundColor.setHex(dayMode ? 0x6e6558 : 0x0b0b12); hemi.intensity = dayMode ? 0.5 : 0.82;
     moon.intensity = dayMode ? 0 : 0.95; moon.castShadow = !dayMode;
     sun.color.setHex(0xfff0d2); sun.intensity = dayMode ? 3.0 : 0; sun.castShadow = dayMode;
-    for (const k in bMat) bMat[k].emissiveIntensity = dayMode ? (k.indexOf('tower') === 0 ? 0.12 : 0.05) : (k.indexOf('tower') === 0 ? 1.0 : 0.92);
+    for (const k in bMat) bMat[k].emissiveIntensity = dayMode ? (k.indexOf('tower') === 0 || k.indexOf('glass') === 0 ? 0.12 : 0.05) : (k.indexOf('tower') === 0 ? 1.0 : (k.indexOf('glass') === 0 ? 0.62 : 0.92));
     water.material.color.setHex(dayMode ? 0x1b4f78 : 0x07101c); water.material.roughness = dayMode ? 0.16 : 0.07; water.material.envMapIntensity = dayMode ? 1.2 : 1.9;
     terrain.material.color.setHex(dayMode ? 0x8e968c : 0x1b1e26);
     roadMat.color.setHex(dayMode ? 0xb9bdc4 : 0xd2d6e0);
     if (poolsAdd) poolsAdd.visible = !dayMode;
+    // PHASE5: wet night asphalt + puddles; dry and bright in daylight
+    wet.setDay(dayMode);
+    roadMat.roughness = dayMode ? 0.62 : 0.36; roadMat.metalness = dayMode ? 0.18 : 0.4; roadMat.envMapIntensity = dayMode ? 0.8 : 1.55;
     if (lampHeads) lampHeads.visible = !dayMode;
     if (lm.setDay) lm.setDay(dayMode);
     return dayMode;
@@ -789,7 +817,7 @@ export function buildWorld(renderer, opts = {}) {
       for (let i = 0; i < poolLights.length; i++) { const l = poolLights[i], p = best[i] ? best[i][1] : null; if (p && !dayMode) { l.position.set(p[0], p[1] + 7, p[2]); l.intensity = 34; } else { l.intensity = 0; l.position.set(0, -100, 0); } }
     }
   }
-  return { scene, terrainHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight };
+  return { scene, terrainHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, jumps: jumps(), puddles: wet.count };
 }
 
 // ---------------------------------------------------------------- landmarks
@@ -801,15 +829,11 @@ function addLandmarks({ scene, addBox, addCircle }) {
   const glassM = new THREE.MeshStandardMaterial({ color: 0x1a2a44, roughness: 0.2, metalness: 0.7, envMapIntensity: 1.3, emissive: 0x23406a, emissiveIntensity: 0.6 });
   const windowG = (w, h) => new THREE.BoxGeometry(w, h, 0.2);
 
-  // Transamerica Pyramid
-  {
-    const [x, z] = LL(37.7952, -122.4028), y = terrainHeight(x, z);
-    add(new THREE.BoxGeometry(46, 16, 46), boxM(0x8f8a80), x, y + 8, z);
-    const pyr = add(new THREE.ConeGeometry(34, 210, 4, 1), boxM(0xb9b2a2, { emissive: 0x3a3222, emissiveIntensity: 0.25 }), x, y + 120, z); pyr.rotation.y = Math.PI / 4;
-    add(new THREE.BoxGeometry(7, 86, 7), boxM(0xa8a294), x, y + 196, z);
-    add(new THREE.ConeGeometry(22, 40, 4, 1), boxM(0xcfc8b8), x, y + 52, z, Math.PI / 4);
-    addCircle(x, z, 32);
-  }
+  // PHASE5: Transamerica Pyramid as a real faceted pyramid with wings and spire, Golden Gate Park, Treasure Island
+  const LM5 = buildLandmarks5({ THREE, LL, terrainHeight, add, addBox, addCircle, boxM, glowM });
+  root.add(LM5.transamerica());
+  LM5.goldenGatePark();
+  LM5.treasureIsland();
   // Salesforce Tower (tallest, glowing crown)
   {
     const [x, z] = LL(37.7897, -122.3967), y = terrainHeight(x, z);

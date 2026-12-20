@@ -57,9 +57,17 @@ The game is a single static page. `index.html` loads three classic scripts (`ven
   the grid, sets `race.state = 'countdown'`, and shows the HUD; `clearRace` removes race groups from the scene and
   disposes their geometry. `finishRace` shows results; `startFreeRoam` starts free driving.
 
+## Phase 5 world, hills and air (branch `phase-5-world`)
+
+- **Real hills**: `src/sfdem.js` + `src/sfdem-data.js` hold a real DEM (AWS Terrain Tiles, 80 m grid, 1.25 m steps). `baseHeight` uses `demAt(x, z)` instead of analytic Gaussian hills, so Nob Hill, Russian Hill, Telegraph Hill, Twin Peaks, Potrero, Pacific Heights and Lombard Street have real heights and grades. Road strips are subdivided to 16 m so ribbons follow the hills.
+- **Air and jumps**: `src/jumps.js` places 7 marked ramps on real streets (Embarcadero Wharf, Embarcadero Ferry, I-80 MacArthur Maze, Lincoln Way, Sunset Blvd, Great Highway, Treasure Island). `jumpLift` is added to `terrainHeight`, so the ramp is part of the road for the car, camera, rivals and physics. `src/air.js` (hooked from `main.js` with `// PHASE5` lines) launches the car when the road falls away faster than gravity can follow (crests and ramp lips): in the air there is no steering, throttle or grip, a slight nose drop, then landing on the road surface with a suspension bounce, a speed loss and a wobble. Natural crest launches and 7 ramps are tested by `tests/phase5-world.mjs`.
+- **City look**: `src/facades.js` adds 8 procedural facade styles (brick, brownstone, Victorian bay windows, warehouse, art deco, glass, warm glass, apartments) with their own albedo and lit-window emissive maps, assigned per district and per building; `src/roofs.js` adds instanced water tanks and AC units; `src/wet.js` adds 2,600 additive puddle quads with neon reflections (night only) and the asphalt material is wetter (lower roughness, more metalness. `src/sfbridge.js` adds streets and buildings on Treasure Island, Yerba Buena Island, Oakland and Berkeley plus the east span and the Berkeley branch (`EXTRA_LAND5`).
+- **Landmarks**: `src/landmarks5.js` builds the Transamerica Pyramid as a real faceted 4-sided pyramid (212 m + spire, elevator wings), Golden Gate Park (Conservatory of Flowers, de Young tower, Tea Garden pagoda and torii, Stow Lake, lawns) and Treasure Island's administration rotunda.
+- **East bound hook**: `playbase.js` clamps the player at x = 4800; `air.js` cancels that clamp on the bridge corridor so Oakland and Berkeley are drivable without editing `playbase.js`.
+
 ## Test hooks (`window.__sfu`)
 
-`save, player, audio, world, quality, race, cam, vis, screen, paused, setDay, day, ROUTES, CARS, SPRINTS, RIVALS,
+`save, player, audio, world, quality, race, cam, vis, screen, paused, air, JUMPS, snapCam(), setDay, day, ROUTES, CARS, SPRINTS, RIVALS,
 CHECKPOINTS, startById(kind, id), skipCountdown(), warpToNextCp(), placeOnRoute(ahead, speed), pickFirst(),
 sim(seconds, input), grant(n)`. `window.__sfuReady` is set after boot. `world` exposes `buildings`, `onStreet`,
 `collideCircle`, `terrainHeightAt`.

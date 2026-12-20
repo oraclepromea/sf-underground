@@ -43,3 +43,10 @@ SF Underground bundles third-party data and textures. All other code, models, sk
 - Poly Haven HDRIs and textures (CC0): not embedded. The sky is generated in code.
 - HDRI Haven / Poly Haven sky: replaced by a deeper generated night sky.
 - Round-one statement "no third-party art" no longer applies: the road data (ODbL) and the PBR texture maps (CC0) are third-party sources, credited above and on the main menu.
+
+## AWS Open Data terrain tiles (DEM) - public domain / CC-BY 4.0
+
+- Source: AWS Open Data Registry, "Terrain Tiles" (Mapzen Terrarium tiles on S3), https://registry.opendata.aws/terrain-tiles/ — tile URL https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png, zoom 13.
+- Underlying data: SRTM (NASA), USGS 3DEP / NED and other public elevation sources, as listed by the registry.
+- Licence: public domain / CC-BY 4.0 as stated by the registry; credit: **Terrain data: AWS Terrain Tiles (Mapzen Terrarium), SRTM / USGS 3DEP**.
+- What is used: a 80 m grid of ground height in metres over San Francisco, the bay, Treasure Island and the East Bay shore, quantised to one byte per sample and baked into `src/sfdem-data.js` by `scripts/build-dem.mjs`. No tiles are shipped in the game.

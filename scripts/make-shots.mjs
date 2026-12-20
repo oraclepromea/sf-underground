@@ -133,6 +133,39 @@ const browser = await chromium.launch(launch);
   await page.evaluate(() => { window.__sfu.placeOnRoute(25, 18); window.__sfu.sim(0.5, { throttle: true }); window.__sfu.sim(2.2, { throttle: true }); });
   await page.waitForTimeout(2200);
   await jpg('checkpoint');
+
+  // PHASE5: world, hills and air shots (free roam): Twin Peaks, Russian Hill, Lombard, Bay Bridge, wet night, airborne jump
+  {
+    const pose = async (x, z, yaw, speed, name) => {
+      await page.evaluate(([x, z, yaw, speed]) => {
+        const S = window.__sfu;
+        S.player.x = x; S.player.z = z; S.player.yaw = yaw; S.player.vx = Math.sin(yaw) * speed; S.player.vz = Math.cos(yaw) * speed; S.player.vF = speed; S.player.vL = 0;
+        S.sim(0.05, { throttle: true }); if (S.snapCam) S.snapCam();
+      }, [x, z, yaw, speed]);
+      await page.waitForTimeout(1400);
+      await page.evaluate(() => window.__sfu.snapCam && window.__sfu.snapCam());
+      await page.waitForTimeout(700);
+      await jpg('phase5-' + name);
+    };
+    await page.evaluate(() => window.__sfu.startById('free'));
+    await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { const R = window.__sfu.race; if (R) R.rivals.forEach((rv) => { rv.finished = true; rv.s = -9000; }); });
+    await pose(-2453, 3455, 1.92, 3, 'twinpeaks');      // Twin Peaks Blvd at the summit, looking to downtown
+    await pose(47, -1787, 0.15, 4, 'russianhill');       // Hyde St at the Russian Hill summit, downhill to the bay
+    await pose(46, -1886, 2.03, 3, 'lombard');           // Lombard St at Hyde St, east down the hill
+    { const x = 4450, z = -1640; await pose(x, z, Math.atan2(6500 - x, -2870 - z), 6, 'baybridge'); }
+    await pose(2798, -477, -2.67, 4, 'wet-night');       // The Embarcadero south, wet night street
+    await page.evaluate(() => {
+      const S = window.__sfu, j = S.JUMPS[0];
+      S.player.x = j.x - j.ux * 46; S.player.z = j.z - j.uz * 46; S.player.yaw = Math.atan2(j.ux, j.uz);
+      S.player.vx = j.ux * 34; S.player.vz = j.uz * 34; S.player.vF = 34; S.player.vL = 0;
+      S.sim(0.05, { throttle: true });
+      for (let i = 0; i < 140; i++) { S.sim(0.016, { throttle: true }); const a = S.air; if (a.air && a.vy < 6.5) break; }
+      if (S.snapCam) S.snapCam();
+    });
+    await jpg('phase5-jump-air');
+  }
   await page.close();
 }
 
