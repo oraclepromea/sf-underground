@@ -80,7 +80,7 @@ const menuCam = new THREE.PerspectiveCamera(44, window.innerWidth / window.inner
 
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(world.scene, menuCam);
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.4 : 0.5, 0.4, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.07 : 0.11, 0.26, 1.02);
 composer.addPass(renderPass);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());

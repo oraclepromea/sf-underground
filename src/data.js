@@ -10,7 +10,7 @@ export const START_CASH = 6500;
 // ---------------------------------------------------------------- Cars
 export const CARS = [
   {
-    id: 'kite', name: 'HONDA CIVIC TYPE R', short: 'CIVIC TYPE R', klass: 'Hot Hatch · 2.0 Turbo I4', style: 'hatch', eng: 'i4t', price: 0,
+    id: 'kite', name: 'EXECUTIVE SEDAN', short: 'EXECUTIVE SEDAN', klass: 'Executive Sedan · 2.4 I4', style: 'sedan', eng: 'i4t', price: 0,
     blurb: 'Championship White, a big wing and a chassis that loves a tight corner. Every legend starts somewhere.',
     stats: { top: 205, accel: 9.2, handling: 7.7 },
     defaultPaint: '#e8ecf2',
