@@ -68,3 +68,21 @@
 @media (max-width: 860px), (pointer: coarse) {
   #sound-panel { top: auto; bottom: 52px; right: 10px; max-height: 62vh; }
 }
+
+/* ---------------------------------------------------------------- garage rev test (Q10) */
+#revtest { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 7px; max-width: 94vw;
+  padding: 7px 10px; border-radius: 999px; background: rgba(6, 10, 20, 0.86); border: 1px solid rgba(25, 227, 255, 0.42);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(25, 227, 255, 0.15); backdrop-filter: blur(6px); font-family: "Arial Black", Impact, sans-serif; }
+#revtest .rv-tag { font-size: 9px; letter-spacing: 2px; color: #ff5fe0; }
+#revtest b { font-size: 12px; letter-spacing: 1px; color: #fff; white-space: nowrap; }
+#revtest .rv-type { font-size: 9px; letter-spacing: 1.2px; color: #8fb4d8; white-space: nowrap; }
+#revtest .rv-btn { cursor: pointer; flex: 0 0 auto; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 999px; border: 1px solid rgba(25, 227, 255, 0.45); background: rgba(25, 227, 255, 0.12);
+  color: #9ff6ff; font: 800 11px "Arial Black", Impact, sans-serif; letter-spacing: 1px; }
+#revtest .rv-btn:hover { background: rgba(25, 227, 255, 0.3); color: #fff; }
+#revtest .rv-go { color: #0a1018; background: linear-gradient(90deg, #19e3ff, #7fe9ff); border-color: transparent; }
+#revtest .rv-go.on, #revtest .rv-go:active { background: linear-gradient(90deg, #ff2bd6, #ff8bea); color: #fff; }
+@media (max-width: 860px), (pointer: coarse) {
+  #revtest { flex-wrap: wrap; justify-content: center; border-radius: 14px; bottom: 8px; padding: 6px 8px; gap: 5px; }
+  #revtest .rv-type { display: none; }
+  #revtest b { font-size: 10.5px; }
+}
