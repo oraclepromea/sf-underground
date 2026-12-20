@@ -16,6 +16,8 @@ const watch = (page, tag) => {
   page.on('pageerror', (e) => errors.push(`[${tag}] ${e.message}`));
 };
 const browser = await chromium.launch(launch);
+// Phase 7: the race intro card holds the countdown until GREEN FLAG; dismiss it so the countdown can run.
+const dismissIntro = (page) => page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });
 
 // ------------------------------------------------------------------ desktop
 {
@@ -27,6 +29,7 @@ const browser = await chromium.launch(launch);
     await page.evaluate(([k, i]) => window.__sfu.startById(k, i), [kind, id]);
     await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 30000 });
     await page.waitForTimeout(500);
+    await dismissIntro(page);
     await page.evaluate(() => window.__sfu.skipCountdown());
     await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
   };
@@ -60,6 +63,7 @@ const browser = await chromium.launch(launch);
   await page.click('#event-list .card button');
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 30000 });
   await page.waitForTimeout(700);
+  await dismissIntro(page);
   await page.evaluate(() => window.__sfu.skipCountdown());
   await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
   await page.evaluate(() => { window.__sfu.placeOnRoute(45, 24); window.__sfu.sim(1.0, { throttle: true }); });
@@ -128,6 +132,7 @@ const browser = await chromium.launch(launch);
   // Checkpoint Rush: Twin Peaks time attack
   await page.evaluate(() => window.__sfu.startById('checkpoint', 'x'));
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
+  await dismissIntro(page);
   await page.evaluate(() => window.__sfu.skipCountdown());
   await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
   await page.evaluate(() => { window.__sfu.placeOnRoute(25, 18); window.__sfu.sim(0.5, { throttle: true }); window.__sfu.sim(2.2, { throttle: true }); });
@@ -185,6 +190,7 @@ const browser = await chromium.launch(launch);
   await page.tap('#garage [data-back]'); await page.waitForTimeout(1200);
   await page.evaluate(() => window.__sfu.startById('rival', 'dante'));
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
+  await dismissIntro(page);
   await page.evaluate(() => window.__sfu.skipCountdown());
   await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
   await page.evaluate(() => { window.__sfu.placeOnRoute(30, 16); window.__sfu.sim(1.6, { throttle: true }); });
