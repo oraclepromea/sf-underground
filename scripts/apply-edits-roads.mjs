@@ -15,8 +15,9 @@ const parts = [];
 for (let i = 1; i <= 5; i++) { const p = path.join(dir, `clean${i}.txt`); parts.push(fs.readFileSync(p, 'utf8')); fs.unlinkSync(p); }
 src = src.slice(0, idx) + parts.join('') + src.slice(idx);
 fs.writeFileSync(sf, src);
+const readChunk = (n) => { const p = path.join(dir, n); const t = fs.readFileSync(p, 'utf8').replace(/\s+/g, ''); fs.unlinkSync(p); return t; };
 const names = ['r31_1.txt', 'r31_2.txt', 'r31_3.txt', 'r31_4.txt', 'r32.txt', 'r33_1.txt', 'r33_2.txt', 'r33_3.txt', 'r33_4.txt'];
-const b64 = names.map((n) => { const p = path.join(dir, n); const t = fs.readFileSync(p, 'utf8').replace(/\s+/g, ''); fs.unlinkSync(p); return t; }).join('');
+const b64 = names.map((n) => n === 'r33_3.txt' ? readChunk(n).slice(0, 450) + readChunk('r33_3tail.txt') : readChunk(n)).join('');
 const p3 = path.join(dir, 'roads3.patch');
 fs.writeFileSync(p3, Buffer.from(b64, 'base64'));
 apply('roads3.patch');
