@@ -15,6 +15,7 @@ import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks, addSh
 import { airPre, airPost, airVisual, airInfo, initAir, setAirCollider } from './air.js'; // PHASE5
 
 import { initGuide, updateGuide } from './guide.js';
+import { createGamepad } from './gamepad.js';
 import { initFun, funReset, funPop, funState } from './fun.js';
 import { initSoundUI } from './soundui.js'; // PHASE6
 import { initRevTest } from './revtest.js'; // PHASE6
@@ -442,6 +443,20 @@ let screen = 'menu', paused = false;
 export { screen };
 const touch = { left: false, right: false, gas: false, brake: false, hand: false, boost: false };
 const keys = {};
+let pad = null;
+// Camera view presets cycled by pad bumpers / D-pad left-right (uses existing pan system).
+const CAM_PRESETS = [0, -0.72, 0.72, -1.05, 1.05];
+let camPresetIdx = 0;
+function cycleCamera(dir) {
+  const info = cameraPanInfo();
+  const cur = info && typeof info.target === 'number' ? info.target : 0;
+  // sync to nearest preset so manual Q/E or drag doesn't desync the cycle
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < CAM_PRESETS.length; i++) { const d = Math.abs(CAM_PRESETS[i] - cur); if (d < bestD) { bestD = d; best = i; } }
+  camPresetIdx = best;
+  camPresetIdx = (camPresetIdx + (dir > 0 ? 1 : -1) + CAM_PRESETS.length) % CAM_PRESETS.length;
+  addCameraPan((CAM_PRESETS[camPresetIdx] || 0) - cur);
+}
 const KEYMAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, ShiftLeft: 1, ShiftRight: 1, KeyN: 1, KeyQ: 1, KeyE: 1, KeyR: 1, Escape: 1, KeyM: 1, Digit1: 1, Digit2: 1, Digit3: 1 };
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (e.code === 'Enter') e.target.blur(); return; }
@@ -457,18 +472,28 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function readInput() {
+  const pi = pad ? pad.getInput() : { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, pan: 0 };
   let steer = 0;
-  if (keys.KeyA || keys.ArrowLeft || touch.left) steer -= 1;
-  if (keys.KeyD || keys.ArrowRight || touch.right) steer += 1;
-  const pan = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  const kbLeft = !!(keys.KeyA || keys.ArrowLeft || touch.left);
+  const kbRight = !!(keys.KeyD || keys.ArrowRight || touch.right);
+  if (kbLeft) steer -= 1;
+  if (kbRight) steer += 1;
+  // merge pad: keyboard wins when active, otherwise use pad axis
+  if (!kbLeft && !kbRight && pi.steer) steer = pi.steer;
+  const pan = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) + (pi.pan || 0);
   // camera orbit: ArrowLeft/ArrowRight or A/D turn around the car, ArrowUp/ArrowDown or W/S pitch.
-  // The camera controls apply once the orbit or pitch has moved off zero, and while a view other
-  // than the default chase is on. W/S still drive when the camera is idle.
   const st = camKeys.cameraState();
   const camOn = st.orbit !== 0 || st.pitch !== 0 || st.dist > 0 || st.view !== 'chase';
   const orbitKey = camOn ? ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) || ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) : 0;
   const pitchKey = camOn ? ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) || ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) : 0;
-  return { throttle: !!(keys.KeyW || keys.ArrowUp || touch.gas), brake: !!(keys.KeyS || keys.ArrowDown || touch.brake), steer, handbrake: !!(keys.Space || touch.hand), boost: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyN || touch.boost), pan, orbit: orbitKey, pitch: pitchKey };
+  return {
+    throttle: !!(keys.KeyW || keys.ArrowUp || touch.gas) || (pi.throttle > 0.1),
+    brake: !!(keys.KeyS || keys.ArrowDown || touch.brake) || (pi.brake > 0.1),
+    steer,
+    handbrake: !!(keys.Space || touch.hand) || !!pi.handbrake,
+    boost: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyN || touch.boost) || !!pi.boost,
+    pan: clamp(pan, -1, 1), orbit: orbitKey, pitch: pitchKey,
+  };
 }
 document.querySelectorAll('#touch [data-act]').forEach((btn) => {
   const act = btn.dataset.act;
@@ -536,6 +561,27 @@ function frame(nowMs) {
   const rawDt = Math.max(0, now - lastT);
   const dt = Math.min(0.05, rawDt); lastT = now;
   stepQuality(rawDt);
+  if (pad) {
+    pad.poll();
+    // edge-driven pad actions
+    if (screen === 'race' && !paused) {
+      if (pad.consume('Y') && race && race.kind !== 'free') resetCarOnRoad();
+      if (pad.consume('LB')) cycleCamera(-1);
+      if (pad.consume('RB')) cycleCamera(1);
+      if (pad.consume('LEFT')) cycleCamera(-1);
+      if (pad.consume('RIGHT')) cycleCamera(1);
+    }
+    if (pad.consume('START')) {
+      if (screen === 'race') setPaused(!paused);
+    }
+    // menu navigation
+    pad.handleMenuNav(screen, paused, {
+      back: () => {
+        if (screen === 'race' && paused) setPaused(false);
+        else if (screen === 'events' || screen === 'garage' || screen === 'results') goMenu();
+      },
+    });
+  }
   const inp = readInput();
 
   if (screen === 'garage') {
@@ -599,6 +645,8 @@ function boot() {
   updateMenuTexts();
   updateToggleLabels();
   bindSteerUI();
+  if (!pad) pad = createGamepad();
+  pad.init();
   applyDaylight();
   setMusic('fogline');
   initSoundUI({ audio, save, writeSave, updateToggleLabels, ensureAudio }); // PHASE6
@@ -614,9 +662,11 @@ function boot() {
     get race() { return race; },
     get racetime() { return racetime; },
     get timeOfDay() { return racetime ? racetime.current : null; },
-    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: cameraPanInfo().available }; },
+    get cam() { const pi = cameraPanInfo(); return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: pi.available, panAngle: pi.angle, panTarget: pi.target }; },
     get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
     get screen() { return screen; },
+    get pad() { return pad ? pad.connected : false; },
+    cycleCam(d) { cycleCamera(d > 0 ? 1 : -1); },
     get paused() { return paused; },
     get air() { return airInfo(); }, JUMPS: world.jumps, // PHASE5
           snapCam() { cameraSnap(); camKeys.snapCamera(); }, // PHASE5 + CAMERA HOTKEYS: snap the chase camera after a teleport

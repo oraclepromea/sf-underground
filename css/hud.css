@@ -114,8 +114,7 @@
   .upg-key { top: 8px; right: 8px; }
 }
 
-/* ======================================================================
-   PHASE 2 HUD
+/* ===============================================================   PHASE 2 HUD
    NFS-style round speedo + rotating minimap, a dedicated timer card,
    a raised neon-blue top arrow and clear turn callouts.
    Loaded after style.css, so these rules override the round-one HUD.
@@ -412,8 +411,7 @@ body.day #hud-arrow { background: linear-gradient(180deg, rgba(6, 18, 38, .9), r
 #nitro.empty .bar { border-color: rgba(255, 90, 110, .7); }
 #nitro.empty #nitro-fill { box-shadow: none; }
 
-/* ======================================================================
-   GPS map + pin (feat/map-gps): full-screen city map overlay opened by
+/* ===============================================================   GPS map + pin (feat/map-gps): full-screen city map overlay opened by
    double-click / double-tap on the round minimap, and the HUD guide shown
    after closing (route line on the round minimap + distance + compass).
    Layout guard: the guide sits below the minimap on desktop and below the
@@ -471,3 +469,16 @@ body.day #hud-arrow { background: linear-gradient(180deg, rgba(6, 18, 38, .9), r
 @media (max-width: 360px) {
   #gps-guide { top: 84px; }
 }
+/* xbox pad */
+.pad-status {
+  margin: 8px auto 0; padding: 6px 10px; border-radius: 6px;
+  font: 700 11px/1.2 "Arial Black", Impact, sans-serif; letter-spacing: 1.5px;
+  color: rgba(180,210,255,.7); background: rgba(8,16,32,.55); border: 1px solid rgba(80,140,220,.35);
+  text-align: center; width: fit-content; max-width: 100%;
+}
+.pad-status.on { color: #7dffb0; border-color: rgba(80,255,160,.5); background: rgba(10,40,28,.55); }
+.pad-dim { opacity: .55; font-weight: 400; }
+#keys-hint { font-size: 12px; line-height: 1.35; }
+.pause-pad-hint { margin-top: 10px; font: 600 11px/1.35 system-ui, sans-serif; color: rgba(190,225,255,.75); text-align: center; max-width: 360px; }
+.pad-focus { outline: 3px solid #19e3ff !important; box-shadow: 0 0 0 3px rgba(25,227,255,.35); border-radius: 6px; }
+@media (max-width: 420px) { #keys-hint { font-size: 10px; } }

@@ -47,7 +47,7 @@
       <div id="nitro"><span>NITRO</span><div class="bar"><i id="nitro-fill"></i></div></div>
     </div>
     <div id="hud-bl">
-      <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>C</b> CAMERA VIEW · <b>ARROWS</b> ORBIT/PITCH · <b>X</b> RESET CAM · <b>R</b> RESET CAR · <b>ESC</b> PAUSE</div>
+      <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>C</b> CAMERA VIEW · <b>ARROWS</b> ORBIT/PITCH · <b>X</b> RESET CAM · <b>R</b> RESET CAR · <b>ESC</b> PAUSE · <span class="pad-dim">XBOX PAD: CONNECT WHEN READY</span></div>
       <div id="touch">
         <div class="tpad steer">
           <button data-act="left" aria-label="Steer left">◀</button>
@@ -128,6 +128,7 @@
         <input id="steer-sens" class="steer-sens" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="Steering sensitivity">
         <b class="steer-sens-val">1.00</b>
       </div>
+      <div class="pad-status" aria-live="polite">XBOX PAD: NOT CONNECTED</div>
       <div class="menu-stats">
         <div><span>CASH</span><b id="menu-cash">$0</b></div>
         <div><span>RESPECT</span><b id="menu-respect">0</b></div>
@@ -206,6 +207,8 @@
         <button class="q-btn" type="button" data-quality="medium">MEDIUM</button>
         <button class="q-btn" type="button" data-quality="high">HIGH</button>
       </div>
+      <div id="pause-pad-hint" class="pause-pad-hint">KEYS: WASD drive, SPACE drift, SHIFT nitro, R reset, ESC pause. XBOX PAD: plug in to play.</div>
+      <div class="pad-status" aria-live="polite">XBOX PAD: NOT CONNECTED</div>
     </div>
   </section>
 
