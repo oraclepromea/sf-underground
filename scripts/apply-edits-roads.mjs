@@ -15,4 +15,7 @@ const parts = [];
 for (let i = 1; i <= 5; i++) { const p = path.join(dir, `clean${i}.txt`); parts.push(fs.readFileSync(p, 'utf8')); fs.unlinkSync(p); }
 src = src.slice(0, idx) + parts.join('') + src.slice(idx);
 fs.writeFileSync(sf, src);
+const b64 = [1, 2, 3].map((i) => { const p = path.join(dir, `r3${i}.txt`); const t = fs.readFileSync(p, 'utf8').replace(/\s+/g, ''); fs.unlinkSync(p); return t; }).join('');
+const p3 = path.join(dir, 'roads3.patch');
+fs.writeFileSync(p3, Buffer.from(b64, 'base64'));
 apply('roads3.patch');
