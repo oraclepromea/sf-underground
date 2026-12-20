@@ -248,9 +248,9 @@ function makeRoughnessMap(kind, variant, w = 512, h = 512) {
 // Roughness map from a canvas (convert luminance to roughness)
 function makeRoughnessMapFromCanvas(canvas) {
   const w = canvas.width, h = canvas.height;
-  const { ctx, canvas: outCanvas } = makeCanvas(w, h);
-  const src = ctx.getContext('2d').getImageData(0, 0, w, h);
-  const dst = ctx.createImageData(w, h);
+  const { ctx: outCtx, canvas: outCanvas } = makeCanvas(w, h);
+  const src = canvas.getContext('2d').getImageData(0, 0, w, h);
+  const dst = outCtx.createImageData(w, h);
   for (let i = 0; i < w * h; i++) {
     const r = src.data[i * 4], g = src.data[i * 4 + 1], b = src.data[i * 4 + 2];
     const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
@@ -262,7 +262,7 @@ function makeRoughnessMapFromCanvas(canvas) {
     dst.data[i * 4 + 2] = byte;
     dst.data[i * 4 + 3] = 255;
   }
-  ctx.putImageData(dst, 0, 0);
+  outCtx.putImageData(dst, 0, 0);
   const t = new THREE.CanvasTexture(outCanvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -389,7 +389,7 @@ function makeAsphaltTexture(w = 1024, h = 1024) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
-  return { canvas, ctx };
+  return t;
 }
 
 // Procedural concrete texture for sidewalks
@@ -467,7 +467,7 @@ function makeConcreteTexture(w = 512, h = 512) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
-  return { canvas, ctx };
+  return t;
 }
 
 function facadeTexture(kind, variant, w = 512, h = 512) {
@@ -580,7 +580,7 @@ function facadeMaterial(kind, variant, windowCols, windowRows, emissiveIntensity
   if (FACADE_CACHE.has(key)) return FACADE_CACHE.get(key);
   const mapTex = facadeTexture(kind, variant);
   const emTex = emissiveTexture(kind, variant, windowCols, windowRows);
-  const normalTex = makeNormalMapFromCanvas(mapTex.canvas, 2.0);
+  const normalTex = makeNormalMapFromCanvas(mapTex.image, 2.0);
   const roughTex = makeRoughnessMap(kind, variant);
   const mat = new THREE.MeshStandardMaterial({
     map: mapTex,
@@ -1489,8 +1489,8 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
 
   // road surface ribbons with procedural asphalt texture (tire marks, cracks, oil stains, patches)
   const roadTex = makeAsphaltTexture(1024, 1024);
-  const roadNormal = makeNormalMapFromCanvas(roadTex.canvas, 2.0);
-  const roadRough = makeRoughnessMapFromCanvas(roadTex.canvas);
+  const roadNormal = makeNormalMapFromCanvas(roadTex.image, 2.0);
+  const roadRough = makeRoughnessMapFromCanvas(roadTex.image);
   const roadMat = new THREE.MeshStandardMaterial({
     map: roadTex,
     normalMap: roadNormal,
@@ -1508,8 +1508,8 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
 
   // sidewalk with weathered concrete texture
   const walkTex = makeConcreteTexture(512, 512);
-  const walkNormal = makeNormalMapFromCanvas(walkTex.canvas, 1.5);
-  const walkRough = makeRoughnessMapFromCanvas(walkTex.canvas);
+  const walkNormal = makeNormalMapFromCanvas(walkTex.image, 1.5);
+  const walkRough = makeRoughnessMapFromCanvas(walkTex.image);
   const walkMat = new THREE.MeshStandardMaterial({
     map: walkTex,
     normalMap: walkNormal,
