@@ -154,6 +154,7 @@ All captured from `index.html` opened from disk (`file://`) by `scripts/make-sho
 - GitHub Actions runs the build and the screenshot script on every push to `main`, then commits the bundles and screenshots. Open `index.html?hq` to force full quality.
 - Debug hooks: `window.__sfu` exposes `startById(kind, id)`, `skipCountdown()`, `warpToNextCp()`, `placeOnRoute(ahead, speed)`, `pickFirst()`, `sim(seconds, input)`, `grant(n)`, `race`, `world`.
 - Performance was checked under software WebGL only (Playwright Chromium). Real-GPU frame rate on your own machine has not been measured.
+- No git credentials in the sandbox? `scripts/push-via-github-api.mjs` uploads files to a branch with the GitHub REST API instead of `git push`. Set `GITHUB_TOKEN` to a token with contents write access, then run `node scripts/push-via-github-api.mjs --branch <name> --base main --message "assets/sounds: add {name}" <files or folders>`. It uploads one file per commit, smallest first, reports HTTP 413 files and continues, and never commits to `main`. Use `--dry-run` to list the files first. See the header of the script for all options.
 
 ## Not done yet / known limits
 
