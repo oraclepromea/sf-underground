@@ -18,6 +18,8 @@ import { initGuide, updateGuide } from './guide.js';
 import { initFun, funReset, funPop, funState } from './fun.js';
 import { initSoundUI } from './soundui.js'; // PHASE6
 import { initRevTest } from './revtest.js'; // PHASE6
+// CAMERA HOTKEYS: free camera views, orbit/pitch, reset and the saved view.
+import * as camKeys from './camerakeys.js';
 
 export const $ = (id) => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -446,6 +448,8 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'Escape') { if (screen === 'race') setPaused(!paused); else if (screen === 'events' || screen === 'garage') goMenu(); }
   if (e.code === 'KeyM') toggleMusic();
+  if (e.code === 'KeyC') { if (screen === 'race' && !paused && race) camKeys.cycleView(1); }
+  if (e.code === 'KeyX' || e.code === 'Backspace') { if (screen === 'race' && !paused && race) camKeys.resetView(); }
   if (e.code === 'KeyR' && screen === 'race' && !paused && race && race.kind !== 'free') resetCarOnRoad();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -455,7 +459,14 @@ function readInput() {
   if (keys.KeyA || keys.ArrowLeft || touch.left) steer -= 1;
   if (keys.KeyD || keys.ArrowRight || touch.right) steer += 1;
   const pan = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
-  return { throttle: !!(keys.KeyW || keys.ArrowUp || touch.gas), brake: !!(keys.KeyS || keys.ArrowDown || touch.brake), steer, handbrake: !!(keys.Space || touch.hand), boost: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyN || touch.boost), pan };
+  // camera orbit: ArrowLeft/ArrowRight or A/D turn around the car, ArrowUp/ArrowDown or W/S pitch.
+  // The camera controls apply once the orbit or pitch has moved off zero, and while a view other
+  // than the default chase is on. W/S still drive when the camera is idle.
+  const st = camKeys.cameraState();
+  const camOn = st.orbit !== 0 || st.pitch !== 0 || st.dist > 0 || st.view !== 'chase';
+  const orbitKey = camOn ? ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) || ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) : 0;
+  const pitchKey = camOn ? ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) || ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) : 0;
+  return { throttle: !!(keys.KeyW || keys.ArrowUp || touch.gas), brake: !!(keys.KeyS || keys.ArrowDown || touch.brake), steer, handbrake: !!(keys.Space || touch.hand), boost: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyN || touch.boost), pan, orbit: orbitKey, pitch: pitchKey };
 }
 document.querySelectorAll('#touch [data-act]').forEach((btn) => {
   const act = btn.dataset.act;
@@ -535,6 +546,10 @@ function frame(nowMs) {
         const r = race, p = player;
         airPost(p, dt, inp); // PHASE5
         updateRaceCamera(dt, inp);
+        camKeys.updateCamera(dt, player, raceCam); // CAMERA HOTKEYS: free view, orbit and pitch (Q/E pan still runs in updateRaceCamera)
+        if (camKeys.cameraState().orbit !== 0 || camKeys.cameraState().pitch !== 0 || camKeys.cameraState().dist > 0 || camKeys.cameraState().view !== 'chase' && camKeys.cameraState().orbit !== 0) {
+          // free camera: orbit/pitch/distance on the chase rig; Q/E pan still works on top
+        }
         updateGuide(dt, now, r, p);
         const top = p.stats.topSpeed / 3.6, sf = clamp(Math.abs(p.vF) / top, 0, 1);
         const boosting = p.boosting && inp.throttle && r.state === 'run';
@@ -586,6 +601,8 @@ function boot() {
   setMusic('fogline');
   initSoundUI({ audio, save, writeSave, updateToggleLabels, ensureAudio }); // PHASE6
   initRevTest({ audio, save, cars: D.CARS, carById: D.CAR_BY_ID }); // PHASE6
+          camKeys.loadView(); // CAMERA HOTKEYS: restore the saved camera view before the first race frame the saved camera view before the first race frame
+  camKeys.bindCameraHotkeys(); // CAMERA HOTKEYS: test hooks (no-op in normal play)
   requestAnimationFrame(frame);
   window.__sfu = {
     save, player, audio, world,
@@ -600,7 +617,8 @@ function boot() {
     get screen() { return screen; },
     get paused() { return paused; },
     get air() { return airInfo(); }, JUMPS: world.jumps, // PHASE5
-    snapCam() { cameraSnap(); }, // PHASE5: test hook, snaps the chase camera after a teleport
+          snapCam() { cameraSnap(); camKeys.snapCamera(); }, // PHASE5 + CAMERA HOTKEYS: snap the chase camera after a teleport
+      camHotkeys: { ...window.__sfuCameraKeys, reset: () => { camKeys.resetOrbitOnly(); camKeys.snapCamera(); return camKeys.cameraStateApi(); }, place: (p, id) => camKeys.placeCameraPublic(p, id), state: camKeys.cameraStateApi },
     setDay(v) { save.day = !!v; writeSave(); applyDaylight(); },
     get day() { return !!save.day; },
     get hud() { return { ...hudState }; },
@@ -637,6 +655,7 @@ function boot() {
           airVisual(p.vis, p, 0.016); // PHASE5
           for (const rv of race.rivals) syncCar(rv.vis, rv.x, rv.z, rv.yaw, rv.speed, 0.016, 0, false);
           updateRaceCamera(0.016, input);
+          camKeys.updateCamera(0.016, p, raceCam); // CAMERA HOTKEYS: same free view in sim steps
           if (sparks) sparks.update(0.016);
           updateHUD(input);
         }
