@@ -1142,6 +1142,7 @@ function genBuilding(rng, terrainHeightAt) {
     facetCount,
     frontSide,
     storefront: arch.storefront || false,
+    yaw: 0,
     seed1: rng.next(),
     seed2: rng.next(),
     seed3: rng.next(),
@@ -1162,7 +1163,7 @@ function buildBuilding(b, root, rng, terrainHeight, models) {
   // Building body
   const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), facadeMat);
   body.position.set(b.x, b.y + b.h / 2, b.z);
-  body.rotation.y = rng.next() * Math.PI * 2;
+  body.rotation.y = b.yaw || 0; // facade details are built in the building's unrotated local frame; keep them aligned
   body.castShadow = true;
   body.receiveShadow = true;
   root.add(body);
@@ -1549,34 +1550,41 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
     walkMat.roughnessMap.needsUpdate = true;
   }
 
+  // Road strips follow the terrain: split each 110 m slab into short pieces that sit exactly at
+  // terrainHeight and tilt with the local slope (no fixed-y slabs floating over the hills).
+  const STRIP_STEP = 5.5;
+  function addStrip(mat, xStart, xEnd, zCenter, width, thickness, kind, repeatFn) {
+    const dx = xEnd - xStart, len = Math.abs(dx);
+    if (len < 0.5) return;
+    const n = Math.max(1, Math.round(len / STRIP_STEP));
+    const dir = Math.sign(dx) || 1;
+    for (let s = 0; s < n; s++) {
+      const a = xStart + dx * (s / n), b = xStart + dx * ((s + 1) / n);
+      const mid = (a + b) / 2, subLen = Math.abs(b - a);
+      const ya = terrainHeight(a, zCenter), yb = terrainHeight(b, zCenter);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(subLen + 0.08, thickness, width), mat);
+      m.name = kind;
+      m.position.set(mid, (ya + yb) / 2 + thickness / 2, zCenter);
+      m.rotation.z = Math.atan2((yb - ya) * dir, subLen);
+      m.receiveShadow = true;
+      m.castShadow = false;
+      if (repeatFn) repeatFn(m, subLen, width);
+      root.add(m);
+    }
+  }
+
   for (let i = 0; i < LINES.length - 1; i++) {
     const x1 = LINES[i], x2 = LINES[i + 1];
     if (Math.abs(x1) > CORE_HALF || Math.abs(x2) > CORE_HALF) continue;
     const len = Math.abs(x2 - x1);
     if (len < 10) continue;
-    const cx = (x1 + x2) / 2;
-    // road surface slab
-    const road = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, ROAD_W + WALK_W * 2), roadMat);
-    road.position.set(cx, 0.06, 0);
-    road.receiveShadow = true;
-    road.castShadow = false;
-    setRoadRepeat(road, len, ROAD_W + WALK_W * 2);
-    root.add(road);
+    addStrip(roadMat, x1, x2, 0, ROAD_W + WALK_W * 2, 0.12, 'district-road', setRoadRepeat);
 
     // sidewalk slabs (two sides)
     for (const side of [-1, 1]) {
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, WALK_W), walkMat);
-      sw.position.set(cx, 0.12, side * (ROAD_W / 2 + WALK_W / 2));
-      sw.receiveShadow = true;
-      sw.castShadow = false;
-      setWalkRepeat(sw, len, WALK_W);
-      root.add(sw);
+      addStrip(walkMat, x1, x2, side * (ROAD_W / 2 + WALK_W / 2), WALK_W, 0.12, 'district-sidewalk', setWalkRepeat);
       // curb edge (raised lip)
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.25), curbMat);
-      curb.position.set(cx, 0.18, side * (ROAD_W / 2 + 0.12));
-      curb.receiveShadow = true;
-      curb.castShadow = false;
-      root.add(curb);
+      addStrip(curbMat, x1, x2, side * (ROAD_W / 2 + 0.12), 0.25, 0.18, 'district-curb', null);
     }
   }
 
@@ -1596,7 +1604,7 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
       if (subLen < 1) continue;
       const subMid = (start + end) / 2;
       const yel = new THREE.Mesh(new THREE.BoxGeometry(subLen, 0.04, 0.22), yellowMat);
-      yel.position.set(subMid, 0.16, 0);
+      yel.position.set(subMid, terrainHeight(subMid, 0) + 0.14, 0);
       root.add(yel);
     }
   }
@@ -1612,10 +1620,10 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
     for (let s = 0; s < len; s += 7) {
       const mid = x1 + (x2 - x1) * ((s + 3.5) / len);
       const dash = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.03, 0.14), dashMat);
-      dash.position.set(mid, 0.16, off);
+      dash.position.set(mid, terrainHeight(mid, off) + 0.14, off);
       root.add(dash);
       const dash2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.03, 0.14), dashMat);
-      dash2.position.set(mid, 0.16, -off);
+      dash2.position.set(mid, terrainHeight(mid, -off) + 0.14, -off);
       root.add(dash2);
     }
   }
@@ -1746,6 +1754,20 @@ function addOverheadCables(root, rng, terrainHeight) {
 }
 
 // ---- building placement with overlap avoidance (grid + fallback)
+// True when any point on the building's footprint (rotated corners and edge midpoints, 1.2 m clearance)
+// lies on a road. Works for any yaw, so rotated and multi-part footprints stay out of the lanes.
+function footprintOnRoad(opts, b, cx, cz) {
+  if (!opts.onStreet) return false;
+  const yaw = b.yaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+  const hw = b.w / 2 + 1.2, hd = b.d / 2 + 1.2;
+  const local = [[0, 0], [-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [0, -hd], [0, hd], [-hw, 0], [hw, 0]];
+  for (const [lx, lz] of local) {
+    const px = cx + lx * c + lz * sn, pz = cz - lx * sn + lz * c;
+    if (opts.onStreet(px, pz, 0.8)) return true;
+  }
+  return false;
+}
+
 function placeBuildings(root, rng, terrainHeight, models, opts = {}) {
   const count = 260 + rng.int(0, 120); // ~260-380 buildings
   const placed = [];
@@ -1779,13 +1801,8 @@ function placeBuildings(root, rng, terrainHeight, models, opts = {}) {
           if (cellOccupied(gx + dx, gz + dz, r)) overlap = true;
         }
       }
-      // keep buildings off the road corridor (test centre, corners and edge midpoints, 1.2 m clearance)
-      let onRoad = false;
-      if (opts.onStreet) {
-        const hw = b.w / 2 + 1.2, hd = b.d / 2 + 1.2;
-        const probes = [[0, 0], [-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [0, -hd], [0, hd], [-hw, 0], [hw, 0]];
-        for (const pr of probes) { if (opts.onStreet(b.x + pr[0], b.z + pr[1], 0.8)) { onRoad = true; break; } }
-      }
+      // keep buildings off the road corridor (rotated footprint corners + edge midpoints, 1.2 m clearance)
+      let onRoad = footprintOnRoad(opts, b, b.x, b.z);
       // keep the free-roam spawn area clear
       if (Math.hypot(b.x - 10, b.z - 7) < 14 + Math.max(b.w, b.d) / 2) onRoad = true;
       if (!overlap && !onRoad && inCore(b.x, b.z) && terrainHeight(b.x, b.z) > 0.3) {
@@ -1802,7 +1819,7 @@ function placeBuildings(root, rng, terrainHeight, models, opts = {}) {
         const sc = (CORE_HALF * 2) / Math.ceil(Math.sqrt(count));
         const gx2 = ((i % Math.ceil(CORE_HALF / sc)) - Math.ceil(CORE_HALF / (2 * sc))) * sc + (rng.next() - 0.5) * sc * 0.4;
         const gz2 = ((Math.floor(i / Math.ceil(CORE_HALF / sc)) % Math.ceil(CORE_HALF / sc)) - Math.ceil(CORE_HALF / (2 * sc))) * sc + (rng.next() - 0.5) * sc * 0.4;
-        const fRoad = opts.onStreet ? (opts.onStreet(gx2, gz2, Math.max(b.w, b.d) / 2 + 1.2)) : false;
+        const fRoad = footprintOnRoad(opts, b, gx2, gz2);
         if (!fRoad && inCore(gx2, gz2) && terrainHeight(gx2, gz2) > 0.3) {
           b.x = gx2; b.z = gz2;
           placedOk = true;
@@ -1813,7 +1830,13 @@ function placeBuildings(root, rng, terrainHeight, models, opts = {}) {
 
     if (!placedOk) continue;
     buildBuilding(b, root, rng, terrainHeight, models);
-    if (opts.addBox) opts.addBox(b.x, b.z, b.w / 2 + 0.15, b.d / 2 + 0.15);
+    // Collider matches the building mesh: same centre, same rotation axes, covers bay windows and stoops.
+    if (opts.addBox) {
+      const yaw = b.yaw || 0, ax = Math.cos(yaw), az = -Math.sin(yaw), bx = -az, bz = ax;
+      const hu = b.w / 2 + 0.35, hv = b.d / 2 + 0.35;
+      const hx = Math.abs(ax) * hu + Math.abs(bx) * hv, hz = Math.abs(az) * hu + Math.abs(bz) * hv;
+      opts.addBox(b.x, b.z, hx, hz, ax, az, hu, hv);
+    }
     placed.push(b);
   }
   return placed;
