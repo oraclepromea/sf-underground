@@ -102,7 +102,7 @@
       if (p0) svg += '<text x="' + Math.min(W - 70, Math.max(8, p0[0] + 14)).toFixed(0) + '" y="' + Math.min(H - 8, Math.max(18, p0[1] + 22)).toFixed(0) + '" fill="#b6ff5a">START</text>';
       if (p1) svg += '<text x="' + Math.min(W - 86, Math.max(8, p1[0] - 78)).toFixed(0) + '" y="' + Math.max(18, p1[1] - 16).toFixed(0) + '" fill="#ffc24b">FINISH</text>';
       svg += '</g>';
-      svg += '<g font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-size="18" fill="#eaf6ff" opacity="0.9"><text x="' + (W - 16) + '" y="' + (H - 14) + '" text-anchor="end">' + (len ? Math.round(len) + ' m' : '') + '</text></g>';
+      svg += '<g font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-size="18" fill="#eaf6ff" opacity="0.9" paint-order="stroke" stroke="#05080f" stroke-width="5" stroke-linejoin="round"><text x="18" y="27">' + (len ? Math.round(len) + ' m' : '') + '</text></g>';
       svg += '<g transform="translate(' + (W - 34) + ' 34)" opacity="0.85"><circle r="17" fill="#05080f" stroke="#19e3ff" stroke-width="2"/><text y="6" text-anchor="middle" font-family="Arial Black, Impact, Arial, sans-serif" font-weight="900" font-size="16" fill="#8ff4ff">N</text></g>';
     }
     svg += '<rect x="1" y="1" width="' + (W - 2) + '" height="' + (H - 2) + '" fill="none" stroke="#19e3ff" stroke-opacity="0.35" stroke-width="2" rx="10"/>';
