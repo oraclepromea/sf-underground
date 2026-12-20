@@ -174,23 +174,52 @@ function surfaceIndex() {
 export function surfaceHeight(x, z) {
   const { cell, grid } = surfaceIndex();
   const arr = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
-  let best = terrainHeight(x, z), bestD = Infinity, bestY = best;
-  if (arr) {
-    for (const seg of arr) {
-      let t = (x - seg.ax) * seg.ux + (z - seg.az) * seg.uz;
-      t = Math.max(0, Math.min(seg.len, t));
-      const px = seg.ax + seg.ux * t, pz = seg.az + seg.uz * t;
-      const d = Math.hypot(x - px, z - pz);
-      let off = 0;
-      if (d <= seg.hw + 0.01) off = ROAD_LIFT;
-      else if (seg.walk && d <= seg.hw + WALK_W) off = WALK_LIFT;
-      else continue;
-      const y = terrainHeight(px, pz) + off;
-      if (y > best || (d < bestD && y >= best - 0.01)) { if (y > bestY || d < bestD) { bestY = y; bestD = d; } }
-      if (y > best) best = y;
+  const baseY = terrainHeight(x, z);
+  if (!arr) return baseY;
+  // Pick the surface of the road/sidewalk segment physically closest to (x, z). A higher switchback or
+  // overpass several metres away must not pull the car up onto it. Ties (overlapping ribbons/kerbs within
+  // 0.75 m of the nearest surface) take the higher surface so the top layer wins. Across the carriageway the
+  // ribbon height matches the drawn road mesh; toward the kerb/shoulder it blends smoothly into the terrain
+  // height at (x, z) so a car clipping a road edge on a cross-slope never meets a vertical height step.
+  let bestD = Infinity; const cand = [];
+  for (const seg of arr) {
+    let t = (x - seg.ax) * seg.ux + (z - seg.az) * seg.uz;
+    t = Math.max(0, Math.min(seg.len, t));
+    const px = seg.ax + seg.ux * t, pz = seg.az + seg.uz * t;
+    const d = Math.hypot(x - px, z - pz);
+    let off = 0;
+    if (d <= seg.hw) off = ROAD_LIFT;
+    else if (seg.walk && d <= seg.hw + WALK_W) off = ROAD_LIFT + (WALK_LIFT - ROAD_LIFT) * Math.min(1, d - seg.hw);
+    else continue;
+    if (d < bestD) bestD = d;
+    // Bridge small terrain gaps along a straight road segment: when the terrain falls far below both segment
+    // endpoints (bridge approach cuts, missing land cells), interpolate the road elevation between the endpoints
+    // instead of dropping into the gap.
+    const hP = terrainHeight(px, pz);
+    let hRib = hP;
+    if (seg.len > 1) {
+      const hA = terrainHeight(seg.ax, seg.az), hB = terrainHeight(seg.ax + seg.ux * seg.len, seg.az + seg.uz * seg.len);
+      const sag = Math.min(hA, hB) - hP;
+      if (sag > 0) { const k = smooth(0, 8, sag); hRib = hP + (hA + (hB - hA) * (t / seg.len) - hP) * k; }
     }
+    const ribbonY = hRib + off, terrainY = baseY;
+    let f = (d - seg.hw * 0.5) / Math.max(0.5, seg.hw + WALK_W - seg.hw * 0.5);
+    f = Math.max(0, Math.min(1, f)); f = f * f * (3 - 2 * f);
+    cand.push({ d, y: ribbonY + (terrainY - ribbonY) * f });
   }
-  return best;
+  if (!cand.length) return baseY;
+  // Blend across overlapping / adjacent ribbons near the nearest surface so the top surface stays continuous
+  // when the nearest segment changes (kerbs, junctions, parallel carriageways). Far higher overpasses are
+  // farther than the blend band and cannot pull the car up.
+  const band = 1.0;
+  let sw = 0, sy = 0;
+  for (const c of cand) {
+    if (c.d > bestD + band) continue;
+    const t = (c.d - bestD) / band, w = (1 - t) * (1 - t);
+    sy += c.y * w; sw += w;
+  }
+  const y = sw > 0 ? sy / sw : baseY;
+  return y > baseY ? y : baseY;
 }
 
 let _ways = null, _rawWays = null;
