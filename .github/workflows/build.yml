@@ -1,19 +1,6 @@
 name: Build bundles and screenshots
 
-on:
-  push:
-    branches: [main, phase-5-world]
-    paths:
-      - src/**
-      - scripts/**
-      - css/**
-      - index.html
-      - README.md
-      - LICENSES.md
-      - package.json
-      - package-lock.json
-      - .github/workflows/build.yml
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: write
@@ -23,45 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Apply pending source edits
-        run: |
-          for f in scripts/apply-edits-*.mjs; do
-            if [ -f "$f" ]; then node "$f" || exit 1; fi
-          done
-          if [ -f scripts/apply-edits-ALL-DONE ]; then
-            rm -f scripts/apply-edits-*.mjs scripts/apply-edits-ALL-DONE
-            rm -rf scripts/.b64
-          fi
-      - run: npm ci
-      - name: Install Playwright Chromium
-        run: |
-          npm i --no-save playwright pngjs
-          npx playwright install --with-deps chromium
-      - name: Build street data from OpenStreetMap if missing (ODbL)
-        run: |
-          if [ ! -f src/sfdata.js ]; then bash scripts/osm-tools/build-sfdata.sh; fi
-      - name: Build elevation grid from AWS Terrain Tiles if missing (PHASE5)
-        run: |
-          if [ ! -f src/sfdem-data.js ]; then node scripts/build-dem.mjs; fi
-      - name: Build embedded textures from ambientCG if missing (CC0)
-        run: |
-          if [ ! -f src/textures.js ]; then node scripts/build-textures.mjs; fi
-      - run: npm run build
-      - name: Capture screenshots from file://
-        run: node scripts/make-shots.mjs
-      - name: Commit bundles, sources and screenshots
-        run: |
+      - run: |
+          set -x
+          for f in scripts/apply-edits-*.mjs; do if [ -f "$f" ]; then node "$f"; fi; done
+          if [ -f scripts/apply-edits-ALL-DONE ]; then rm -f scripts/apply-edits-*.mjs scripts/apply-edits-ALL-DONE; rm -rf scripts/.b64; fi
+          ls -l src/sfworld.js tests/qa/checks/drive.mjs
+          npm ci
+          npm run build
+          git fetch origin main
+          git show origin/main:.github/workflows/build.yml > .github/workflows/build.yml
+          rm -f .github/workflows/apply-and-build.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A vendor/three-bundle.js game.js screenshots src scripts README.md .github css index.html LICENSES.md CREDITS.md ARCHITECTURE.md PLAN.md
-          if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
-          git commit -m "Build bundles, screenshots and pending source edits"
-          # Rebase on the newest main so a README or docs push cannot block this commit.
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          git add -A src tests scripts game.js .github
+          git status --short
+          git commit -m "Apply bot race fixes and rebuild bundle"
+          git push origin "HEAD:refs/heads/fix/bot-races"
