@@ -322,7 +322,7 @@ export const CHECKPOINTS = [
   {
     id: 'cp_twinpeaks', name: 'Twin Peaks Time Attack', route: 'twinpeaks',
     desc: 'Beat the clock up Twin Peaks and down again. Every gate adds time.', prize: 5200, respect: 200,
-    startTime: 42, bonus: 7,
+    startTime: 75, bonus: 16,
   },
 ];
 

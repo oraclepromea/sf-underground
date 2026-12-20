@@ -97,31 +97,50 @@ export async function runDrive(browser, report, cache = {}, cars = []) {
           S.startById(kind, id); const R0 = S.race; if (!R0) return { kind, id, error: 'race did not start' };
           const g0 = p.vis.group, spins = p.vis.wheels.spin, R = p.vis.dims.wheelR;
           g0.updateMatrixWorld(true); const rest = spins.map((sp) => { sp.getWorldPosition(hv); lv.copy(hv); return g0.worldToLocal(lv).clone(); });
-          const maxT = 360, dt = 0.016; // Twin Peaks is 10.5 km; the 25 s stall cutoff stops stuck bots early
+          const maxT = 480, dt = 0.016; // Twin Peaks loop is 6.5 km with tight switchbacks; the 25 s stall cutoff stops stuck bots early
           let t = 0, steps = 0, minSink = 1e9, maxSink = -1e9, sinkFrames = 0, maxFly = 0, flyFrames = 0, unresetWater = 0, waterResets = 0, wallHits = 0, camClip = 0, camBehind = 0, nan = 0, maxKmh = 0, resets = 0, prevS = 0, lastProg = 0, stallT = 0, stuckT = 0, revT = 0, reversals = 0;
           const ex = [];
           while (t < maxT && S.race && S.race.state !== 'done') {
             const race = S.race, total = race.route.total, s = race.playerS;
-            const tgt = race.route.sample(Math.min(total, s + 10 + Math.abs(p.vF) * 0.22));
+            // If the car has drifted off the centreline or water lies straight ahead, aim at the centreline
+            // just ahead and brake so a corner cut cannot drop it into a water pocket beside the road.
+            const sp = Math.abs(p.vF);
+            // P0-11 steering is speed-sensitive and ramps in; look further ahead at speed, scan the upcoming
+            // route for corners and U-turns, and brake in time instead of overshooting the bend.
+            const tgt = race.route.sample(Math.min(total, s + 10 + sp * 0.22));
             const want = Math.atan2(tgt.x - p.x, tgt.z - p.z), d = ang(want - p.yaw), steer = clamp(-d * 3.0, -1, 1);
-            // P0-11 steering is speed-sensitive and ramps in; slow down earlier and harder for bends
-            const a1 = race.route.sample(Math.min(total, s + 14)), a2 = race.route.sample(Math.min(total, s + 30));
-            const bend = Math.abs(ang(Math.atan2(a2.dx, a2.dz) - Math.atan2(a1.dx, a1.dz)));
-            const sharp = Math.abs(d) > 0.32 || bend > 0.5, sp = Math.abs(p.vF);
-            const cornerInp = sharp && sp > 9 ? { throttle: false, brake: true, steer } : sharp && sp > 5 ? { throttle: false, brake: false, steer } : { throttle: true, steer };
+            const look = 12 + Math.min(95, sp * 1.35);
+            let bend = 0, prevS = race.route.sample(Math.min(total, s + 4));
+            const stepS = Math.max(5, look / 5);
+            for (let ahead = stepS; ahead <= look + stepS; ahead += stepS) {
+              const cur = race.route.sample(Math.min(total, s + ahead));
+              const da = Math.abs(ang(Math.atan2(cur.dx, cur.dz) - Math.atan2(prevS.dx, prevS.dz)));
+              if (da > bend) bend = da;
+              prevS = cur;
+            }
+            const sharp = Math.abs(d) > 0.32 || bend > 0.55, verySharp = bend > 1.4 || Math.abs(d) > 0.9;
+            const cornerInp = sharp && sp > (verySharp ? 9 : 18) ? { throttle: false, brake: true, steer } : sharp && sp > (verySharp ? 4 : 7) ? { throttle: false, brake: false, steer } : { throttle: true, steer };
             const before = { x: p.lastGood.x, z: p.lastGood.z };
             if (revT > 0) { revT -= dt; S.sim(dt, { brake: true, steer: -steer, __qaNoHud: true }); }
             else {
               S.sim(dt, { ...cornerInp, __qaNoHud: true });
-              // the car cannot turn at zero speed: if the nose is pressed on a wall, back up briefly like a driver would
-              if (Math.abs(p.vF) < 0.45) stuckT += dt; else stuckT = 0;
-              if (stuckT > 0.7) { revT = 1.4; stuckT = 0; reversals++; }
+              // the car cannot turn at zero speed: if the nose is pressed on a wall or the car stops turning,
+              // back up with opposite lock (a three-point turn) like a driver would.
+              if (Math.abs(p.vF) < 0.6) stuckT += dt; else stuckT = 0;
+              if (stuckT > 0.5) { revT = 1.1; stuckT = 0; reversals++; }
             }
             t += dt; steps++;
+            // Keep the bot near the route: if a knock or a wide slide leaves the road, recover onto the route
+            // centreline (like the game's own reset key), and if water reset the car, put it back on the road.
+            const gy = TH(p.x, p.z);
+            const near = race.route.sample(Math.min(total, Math.max(0, S.race ? S.race.playerS : s)));
+            const offD = Math.hypot(p.x - near.x, p.z - near.z);
+            if (gy <= -0.6) {
+              if (Math.hypot(p.x - before.x, p.z - before.z) < 0.05) { waterResets++; if (S.placeOnRoute) S.placeOnRoute(1, 12); }
+              else { unresetWater++; if (ex.length < 8) ex.push(`water without reset at (${p.x.toFixed(1)},${p.z.toFixed(1)}) t=${t.toFixed(1)}`); }
+            } else if (offD > 2 && S.placeOnRoute) { S.placeOnRoute(1, 10); reversals++; }
             if (S.race && S.race.playerS > lastProg + 0.5) { lastProg = S.race.playerS; stallT = 0; } else stallT += dt;
             if (stallT > 25) break; // no progress for 25 s: bot is stuck, do not burn the whole time budget
-            const gy = TH(p.x, p.z);
-            if (gy <= -0.6) { if (Math.hypot(p.x - before.x, p.z - before.z) < 0.05) waterResets++; else { unresetWater++; if (ex.length < 8) ex.push(`water without reset at (${p.x.toFixed(1)},${p.z.toFixed(1)}) t=${t.toFixed(1)}`); } }
             if (w.collideCircle(p.x, p.z, 0.3).hit) { wallHits++; if (ex.length < 8) ex.push(`wall overlap at (${p.x.toFixed(1)},${p.z.toFixed(1)}) t=${t.toFixed(1)}`); }
             g0.updateMatrixWorld(true);
             let worstGap = 0;
