@@ -1,5 +1,1 @@
-export * from 'three';
-export { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-export { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-export { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-export { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+ZXhwb3J0ICogZnJvbSAndGhyZWUnOwpleHBvcnQgeyBFZmZlY3RDb21wb3NlciB9IGZyb20gJ3RocmVlL2V4YW1wbGVzL2pzbS9wb3N0cHJvY2Vzc2luZy9FZmZlY3RDb21wb3Nlci5qcyc7CmV4cG9ydCB7IFJlbmRlclBhc3MgfSBmcm9tICd0aHJlZS9leGFtcGxlcy9qc20vcG9zdHByb2Nlc3NpbmcvUmVuZGVyUGFzcy5qcyc7CmV4cG9ydCB7IFVucmVhbEJsb29tUGFzcyB9IGZyb20gJ3RocmVlL2V4YW1wbGVzL2pzbS9wb3N0cHJvY2Vzc2luZy9VbnJlYWxCbG9vbVBhc3MuanMnOwpLEFkZCBleHBvcnRzIGJlbG93Cg==
