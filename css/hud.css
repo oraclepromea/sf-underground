@@ -264,7 +264,7 @@
 
 /* ---- centre warnings: own lane between the top arrow and the car */
 #wrongway { top: 36%; font-size: 52px; letter-spacing: 5px; }
-#toast { top: 27%; z-index: 34; }
+#toast { top: 62%; z-index: 34; max-width: calc(100vw - 20px); }
 
 /* =============================== phone =============================== */
 @media (max-width: 820px), (pointer: coarse) {
@@ -310,7 +310,7 @@
   .pop { font-size: 16px; }
 
   #wrongway { top: 42%; font-size: 28px; letter-spacing: 3px; padding: 8px 18px; white-space: nowrap; }
-  #toast { top: 36%; font-size: 11px; padding: 6px 14px; letter-spacing: 1.5px; }
+  #toast { top: 60%; font-size: 11px; padding: 6px 14px; letter-spacing: 1.5px; white-space: normal; text-align: center; line-height: 1.25; max-width: calc(100vw - 20px); }
 }
 
 /* very narrow phones: keep the timer card tight */
