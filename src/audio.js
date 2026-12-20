@@ -205,6 +205,7 @@ export class AudioEngine {
   // ---------------------------------------------------------------- nitro
   _boostIn() {
     const t = this.ctx.currentTime;
+    this._burst(t, 0.32, 'highpass', 4800, 0.7, 0.3, 0.7); // nitrous hiss on press (always, on top of the recording)
     if (!this.fx('nitro', 0.95, 1)) {
       // synth whoosh when the recording is missing
       const c = this.ctx, o = c.createOscillator(), g = c.createGain();
@@ -216,6 +217,8 @@ export class AudioEngine {
   }
   _boostOut() {
     const t = this.ctx.currentTime;
+    // flame pop out of the exhaust when nitrous is released (Q10)
+    if (this.voice && this.voice.flamePop) this.voice.flamePop(1);
     // pressure pop on release
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.12);
