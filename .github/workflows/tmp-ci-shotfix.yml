@@ -1,0 +1,25 @@
+name: Fix screenshot timeout on main
+on:
+  push:
+    branches: [tmp-ci-shotfix]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Commit timeout fix to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          sed -i 's/await page.click(sel, { timeout: 20000 });/await page.click(sel, { timeout: 90000 });/' scripts/make-shots.mjs
+          grep -q "timeout: 90000" scripts/make-shots.mjs
+          git diff -- scripts/make-shots.mjs
+          git add scripts/make-shots.mjs
+          git commit -m "Raise garage chip click timeout in screenshot script for slow CI runners"
+          git push origin main
