@@ -1,11 +1,12 @@
-import { buildCar, disposeCar } from './car.js';// SF Underground - player car: visuals, physics, nitro, sparks and crash feedback.
+// SF Underground - player car: visuals, physics, nitro, sparks and crash feedback.
 import * as THREE from './three.js';
 import * as D from './data.js';
 import { $, clamp, save, audio, world } from './main.js';
 import { funCrash } from './fun.js';
+import { buildCar, disposeCar } from './car.js';
 import { terrainHeight } from './world.js';
 
-export const player = { x: 55, z: 560, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1 };
+export const player = { x: 1283, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1 };
 let shake = 0, crashSfxCooldown = 0, playerVisSignature = '';
 export let sparks = null;
 
@@ -44,11 +45,11 @@ export class Sparks {
 
 export function attachHeadlights(group) {
   for (const sx of [-0.62, 0.62]) {
-    const sp = new THREE.SpotLight(0xfff1d6, 650, 90, 0.5, 0.8, 1.15);
+    const sp = new THREE.SpotLight(0xfff1d6, 210, 80, 0.5, 0.85, 1.15);
     sp.position.set(sx, 0.82, 2.2); sp.target.position.set(sx * 0.6, -2.2, 26);
     group.add(sp); group.add(sp.target);
   }
-  const fill = new THREE.PointLight(0x9fc4ff, 4, 8, 2); fill.position.set(0, 1.4, 0); group.add(fill);
+  const fill = new THREE.PointLight(0x9fc4ff, 2.2, 8, 2); fill.position.set(0, 1.4, 0); group.add(fill);
 }
 
 export function ensurePlayerVisual(force = false) {
@@ -65,7 +66,6 @@ export function ensurePlayerVisual(force = false) {
   player.stats = D.computeStats(carDef, save.cars[save.carId].mods);
   player.charge = 1; player.boosting = false;
 }
-
 
 export function applyUpgradeRefresh() {
   const carDef = D.CAR_BY_ID[save.carId];
@@ -131,11 +131,13 @@ export function stepPlayer(dt, inp, now) {
       p.vx *= 0.86; p.vz *= 0.86;
     }
   }
-  const B = 630;
-  if (p.x < -B) { p.x = -B; if (p.vx < 0) { if (p.vx < -6) onPlayerCrash(-p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } }
-  if (p.x > B) { p.x = B; if (p.vx > 0) { if (p.vx > 6) onPlayerCrash(p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } }
-  if (p.z > B + 4) { p.z = B + 4; if (p.vz > 0) { if (p.vz > 6) onPlayerCrash(p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } }
-  if (p.z < -622) { p.z = -622; if (p.vz < 0) { if (p.vz < -6) onPlayerCrash(-p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } }
+  // real SF city bounds (projected metres)
+  const BX0 = -8700, BX1 = 4000, BZ0 = -6400, BZ1 = 6400;
+  const lim = (v, lo, hi, key) => {
+    if (v < lo) { if (key === 'x') { p.x = lo; if (p.vx < 0) { if (p.vx < -6) onPlayerCrash(-p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = lo; if (p.vz < 0) { if (p.vz < -6) onPlayerCrash(-p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
+    if (v > hi) { if (key === 'x') { p.x = hi; if (p.vx > 0) { if (p.vx > 6) onPlayerCrash(p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = hi; if (p.vz > 0) { if (p.vz > 6) onPlayerCrash(p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
+  };
+  lim(p.x, BX0, BX1, 'x'); lim(p.z, BZ0, BZ1, 'z');
   const fy = Math.sin(p.yaw), gy = Math.cos(p.yaw);
   p.vF = p.vx * fy + p.vz * gy; p.vL = -p.vx * gy + p.vz * fy;
 }

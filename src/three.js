@@ -8,9 +8,9 @@ export const {
   CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide,
   EquirectangularReflectionMapping, Euler, ExtrudeGeometry, Float32BufferAttribute, FogExp2, FrontSide, GridHelper, Group,
   HemisphereLight, IcosahedronGeometry, InstancedMesh, LatheGeometry, LinearFilter, LineBasicMaterial, LineSegments,
-  Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, OctahedronGeometry, PCFSoftShadowMap, PMREMGenerator,
+  Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PCFSoftShadowMap, PMREMGenerator,
   PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Quaternion, RepeatWrapping, RingGeometry,
   SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SpotLight, Texture, TorusGeometry,
-  TubeGeometry, Vector2, Vector3, WebGLRenderer,
+  TextureLoader, TubeGeometry, Vector2, Vector3, WebGLRenderer,
   EffectComposer, RenderPass, UnrealBloomPass, OutputPass,
 } = T;

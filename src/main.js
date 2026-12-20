@@ -8,7 +8,7 @@ import { buildShowroom } from './showroom.js';
 import { disposeCar } from './car.js';
 import { openEvents, setEventsTab } from './events.js';
 import { openGarage } from './garage.js';
-import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace } from './play.js';
+import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap } from './play.js';
 import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks } from './playbase.js';
 export { startRaceNow, startFreeRoam };
 import { initGuide, updateGuide } from './guide.js';
@@ -138,6 +138,7 @@ export function updateMenuTexts() {
   els.loading.classList.add('hidden');
 }
 function goMenu() {
+  paused = false;
   clearRace(); ensurePlayerVisual(); placeShowcase();
   player.stats = D.computeStats(D.CAR_BY_ID[save.carId], save.cars[save.carId].mods);
   updateMenuTexts(); setScreen('menu'); syncMusicForScreen(); audio.silenceCar();
@@ -226,46 +227,59 @@ function updateHUD(inp) {
   drawMinimap();
 }
 
+const MM_R = 320; // metres from the centre of the minimap to its edge
 function drawMinimap() {
   const r = race; if (!r) return;
-  const c = mmCtx, S = 168, k = S / 1320;
-  const M = (x, z) => [(x + 660) * k, (660 - z) * k];
+  const c = mmCtx, S = 168, R = MM_R, info = world.mmInfo, px = player.x, pz = player.z;
+  const M = (x, z) => [(x - px + R) * S / (2 * R), (z - pz + R) * S / (2 * R)];
   c.clearRect(0, 0, S, S);
-  c.globalAlpha = 0.95; c.drawImage(world.minimap, 0, 0, S, S); c.globalAlpha = 1;
+  c.save(); c.beginPath(); c.rect(0, 0, S, S); c.clip();
+  c.fillStyle = '#07101c'; c.fillRect(0, 0, S, S);
+  const sx = (px - R - info.x0) * info.kx, sy = (pz - R - info.z0) * info.kz, sw = 2 * R * info.kx, sh = 2 * R * info.kz;
+  c.globalAlpha = 0.95; c.drawImage(world.minimap, sx, sy, sw, sh, 0, 0, S, S); c.globalAlpha = 1;
   if (r.route) {
-    const line = () => { c.beginPath(); let first = true; for (const s of r.route.segs) { const [x0, y0] = M(s.a.x, s.a.z), [x1, y1] = M(s.b.x, s.b.z); if (first) { c.moveTo(x0, y0); first = false; } c.lineTo(x1, y1); } c.stroke(); };
-    c.lineJoin = 'round'; c.lineCap = 'round';
-    c.strokeStyle = 'rgba(4,8,16,0.8)'; c.lineWidth = 6; line();
-    c.strokeStyle = '#19e3ff'; c.lineWidth = 2.8; line();
-    // navigation arrow from the player to the next gate
+    const line = () => {
+      let pen = false;
+      for (const p of r.route.pts) {
+        const [x0, y0] = M(p.x, p.z);
+        if (x0 < -60 || x0 > S + 60 || y0 < -60 || y0 > S + 60) { if (pen) { c.stroke(); pen = false; } continue; }
+        if (!pen) { c.moveTo(x0, y0); pen = true; } else c.lineTo(x0, y0);
+      }
+      if (pen) c.stroke();
+    };
+    c.beginPath(); c.lineJoin = 'round'; c.lineCap = 'round';
+    c.strokeStyle = 'rgba(4,8,16,0.85)'; c.lineWidth = 6.5; line(); c.beginPath();
+    c.strokeStyle = '#19e3ff'; c.lineWidth = 3.0; line();
     if (r.nextCp < r.cps.length) {
-      const cp = r.cps[r.nextCp]; const [cx, cy] = M(cp.x, cp.z), [px, py] = M(player.x, player.z);
-      const dx = cx - px, dy = cy - py, d = Math.hypot(dx, dy) || 1;
+      const cp = r.cps[r.nextCp]; const [cx0, cy0] = M(cp.x, cp.z), [qx, qy] = M(px, pz);
+      const pad = 10, cx = Math.max(pad, Math.min(S - pad, cx0)), cy = Math.max(pad, Math.min(S - pad, cy0));
+      const dx = cx - qx, dy = cy - qy, d = Math.hypot(dx, dy) || 1;
       const pulse = 4.6 + Math.sin(performance.now() * 0.01) * 1.2;
       c.strokeStyle = cp.finish ? '#ffc24b' : '#ffffff'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(px + dx / d * 9, py + dy / d * 9); c.lineTo(cx - dx / d * 7, cy - dy / d * 7); c.stroke();
+      c.beginPath(); c.moveTo(qx + dx / d * 10, qy + dy / d * 10); c.lineTo(cx - dx / d * 7, cy - dy / d * 7); c.stroke();
       c.fillStyle = cp.finish ? '#ffc24b' : '#19e3ff'; c.strokeStyle = '#ffffff'; c.lineWidth = 2;
       c.beginPath(); c.arc(cx, cy, pulse, 0, 7); c.fill(); c.stroke();
     }
   }
-  for (const rv of r.rivals) { const [x, y] = M(rv.x, rv.z); c.fillStyle = '#ff3b55'; c.beginPath(); c.arc(x, y, 3.6, 0, 7); c.fill(); }
-  for (const t of r.traffic || []) { const [x, y] = M(t.x, t.z); if (x < 0 || x > S || y < 0 || y > S) continue; c.fillStyle = 'rgba(255,220,150,0.55)'; c.fillRect(x - 1.2, y - 1.2, 2.4, 2.4); }
-  const [px, py] = M(player.x, player.z);
-  c.save(); c.translate(px, py); c.rotate(player.yaw);
+  for (const rv of r.rivals) { const [x, y] = M(rv.x, rv.z); if (x < 0 || x > S || y < 0 || y > S) continue; c.fillStyle = '#ff3b55'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.stroke(); }
+  for (const t of r.traffic || []) { const [x, y] = M(t.x, t.z); if (x < 0 || x > S || y < 0 || y > S) continue; c.fillStyle = 'rgba(255,220,150,0.6)'; c.fillRect(x - 1.3, y - 1.3, 2.6, 2.6); }
+  const [qx, qy] = M(px, pz);
+  c.save(); c.translate(qx, qy); c.rotate(Math.PI - player.yaw);
   c.fillStyle = '#ffffff'; c.strokeStyle = '#0a0f18'; c.lineWidth = 1.8;
-  c.beginPath(); c.moveTo(0, -8); c.lineTo(5.6, 5.6); c.lineTo(0, 2.6); c.lineTo(-5.6, 5.6); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(0, -9.5); c.lineTo(6.4, 6.4); c.lineTo(0, 3); c.lineTo(-6.4, 6.4); c.closePath(); c.fill(); c.stroke();
   c.restore();
-  c.fillStyle = 'rgba(255,255,255,0.65)'; c.font = '700 10px system-ui, sans-serif'; c.fillText('N', 6, 13);
+  c.restore();
+  c.fillStyle = 'rgba(255,255,255,0.7)'; c.font = '700 10px system-ui, sans-serif'; c.fillText('N', 6, 13);
 }
 
 // =================================================================== menu camera + showcase
 let menuTime = 0;
-const SHOW = { x: 55, z: -452, yaw: 0 };
+const SHOW = { x: 1283, z: -628, yaw: Math.PI }; // Grant Avenue, Chinatown, facing the Dragon Gate
 function updateMenuCamera(dt, t) {
   const y0 = terrainHeight(SHOW.x, SHOW.z);
-  const a = -Math.PI / 2 + Math.sin(t * 0.05) * 0.52, r = 7.6;
+  const a = Math.PI / 2 + Math.sin(t * 0.05) * 0.46, r = 8.2;
   menuCam.position.set(SHOW.x + Math.cos(a) * r, y0 + 1.85 + Math.sin(t * 0.09) * 0.25, SHOW.z + Math.sin(a) * r);
-  menuCam.lookAt(SHOW.x, y0 + 1.05, SHOW.z + 7);
+  menuCam.lookAt(SHOW.x, y0 + 1.1, SHOW.z - 6);
 }
 function placeShowcase() {
   if (!player.vis) return;
@@ -412,9 +426,11 @@ function boot() {
   setMusic('fogline');
   requestAnimationFrame(frame);
   window.__sfu = {
-    save, player, audio,
+    save, player, audio, world,
     get quality() { return quality; },
     get race() { return race; },
+    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1) }; },
+    get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
     get screen() { return screen; },
     startById(kind, id) {
       if (kind === 'rival') startRaceNow('rival', D.RIVALS.find((r) => r.id === id) || D.RIVALS[0]);
@@ -424,6 +440,7 @@ function boot() {
     },
     skipCountdown() { if (race && race.state === 'countdown') race.countdown = 0.02; },
     warpToNextCp() { if (race && race.route && race.nextCp < race.cps.length) { const cp = race.cps[race.nextCp]; player.x = cp.x; player.z = cp.z; player.vx = 0; player.vz = 0; } },
+    placeOnRoute(ahead = 30, speed = 26) { if (race && race.route) { const s = Math.max(0, Math.min(race.route.total - 1, (race.playerS || 0) + ahead)); const p = race.route.sample(s); player.x = p.x; player.z = p.z; player.yaw = Math.atan2(p.dx, p.dz); player.vx = p.dx * speed; player.vz = p.dz * speed; player.vF = speed; player.vL = 0; cameraSnap(); } },
     pickFirst() { const b = document.querySelector('#upg-cards .upg-card'); if (b) b.click(); },
     sim(seconds, inp) {
       if (!race) return null;

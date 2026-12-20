@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import * as D from './data.js';
 import { buildCar, buildTrafficCar, disposeCar } from './car.js';
 import { $, clamp, save, writeSave, audio, world, raceCam, fmtTime, money, toast, showResults, setScreen, setMusic, ensureAudio, showCountdown, renderCountdown } from './main.js';
-import { terrainHeight } from './world.js';
+import { terrainHeight, sfWays } from './world.js';
 import { player, sparks, addShake, decayShake, ensurePlayerVisual, stepPlayer, updateNitro, syncCar, initPlayBase, onPlayerCrash } from './playbase.js';
 import { funReset, funUpdate, funCheckpoint, funFinish } from './fun.js';
 
@@ -66,7 +66,7 @@ function checkerTexture() {
   for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x * 16, y * 16, 16, 16); }
   checkTex = new THREE.CanvasTexture(c); checkTex.colorSpace = THREE.SRGBColorSpace; return checkTex;
 }
-function makeGate(color, w = 18.4, h = 8.4, checkered = false) {
+function makeGate(color, w = 21.5, h = 8.8, checkered = false) {
   const grp = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
   const post = new THREE.BoxGeometry(0.5, h, 0.5);
@@ -89,47 +89,58 @@ function placeGate(gate, cp) {
   gate.visible = true;
 }
 
-// =================================================================== traffic
+// =================================================================== traffic (real SF streets: cars cruise OSM lanes)
+let _edges = null;
+function trafficEdges() {
+  if (_edges) return _edges;
+  _edges = [];
+  for (const w of sfWays()) {
+    if (w.cls < 2 || w.cls > 5 || !w.pts) continue;
+    for (let i = 0; i < w.pts.length - 1; i++) {
+      const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 14) continue;
+      _edges.push({ a, ux: dx / len, uz: dz / len, len });
+    }
+  }
+  return _edges;
+}
 function spawnTraffic(count, playerX, playerZ) {
-  const list = [];
-  const lines = []; for (let i = 0; i < 12; i++) lines.push(D.R(i));
+  const E = trafficEdges(), list = [];
   for (let i = 0; i < count; i++) {
-    let axis, k, dir, lane, along, tries = 0, x, z;
-    do {
-      axis = Math.random() < 0.5 ? 'x' : 'z'; k = (Math.random() * 12) | 0; dir = Math.random() < 0.5 ? 1 : -1;
-      lane = Math.random() < 0.5 ? 2.1 : 5.2; along = -610 + Math.random() * 1220; tries++;
-      x = axis === 'x' ? along : lines[k] - dir * lane;
-      z = axis === 'x' ? lines[k] + dir * lane : along;
-    } while (tries < 12 && Math.hypot(x - playerX, z - playerZ) < 55);
-    const speed = 8 + Math.random() * 5.5;
-    const yaw = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
+    let e = null, tries = 0;
+    while (tries++ < 40) {
+      const cand = E[(Math.random() * E.length) | 0];
+      if (!cand) break;
+      const u = Math.random() * cand.len, mx = cand.a[0] + cand.ux * u, mz = cand.a[1] + cand.uz * u;
+      const d = Math.hypot(mx - playerX, mz - playerZ);
+      if (d > 46 && d < 430) { e = cand; break; }
+    }
+    if (!e) continue;
+    const dir = Math.random() < 0.5 ? 1 : -1, lane = 2.4 + Math.random() * 2.4, speed = 7 + Math.random() * 5.5;
     const kind = Math.random() < 0.22 ? 1 : 0;
     const group = buildTrafficCar((Math.random() * 9) | 0, kind);
-    group.rotation.y = yaw;
-    group.position.set(x, terrainHeight(x, z), z);
     world.scene.add(group);
-    const t = { axis, k, dir, lane, along, x, z, speed, yaw, group, nmCool: 0 };
-    list.push(t);
+    const t = { e, u: Math.random() * e.len, dir, lane, speed, x: 0, z: 0, yaw: 0, group, nmCool: 0 };
+    placeTraffic(t); list.push(t);
   }
   return list;
 }
 function placeTraffic(t) {
-  const road = D.R(t.k);
-  if (t.axis === 'x') { t.x = t.along; t.z = road + t.dir * t.lane; }
-  else { t.x = road - t.dir * t.lane; t.z = t.along; }
+  const e = t.e, f = t.dir, u = ((t.u % e.len) + e.len) % e.len;
+  const fwdX = e.ux * f, fwdZ = e.uz * f, rX = -fwdZ, rZ = fwdX;
+  t.x = e.a[0] + e.ux * u + rX * t.lane;
+  t.z = e.a[1] + e.uz * u + rZ * t.lane;
+  t.yaw = Math.atan2(fwdX, fwdZ);
   t.group.position.set(t.x, terrainHeight(t.x, t.z), t.z);
+  t.group.rotation.y = t.yaw;
 }
 function updateTraffic(dt) {
-  for (const t of race.traffic) {
-    t.along += t.dir * t.speed * dt;
-    if (t.along > 625) t.along = -625; else if (t.along < -625) t.along = 625;
-    placeTraffic(t);
-  }
+  for (const t of race.traffic) { t.u += t.dir * t.speed * dt; placeTraffic(t); }
 }
 
 // =================================================================== rivals
 function makeRival(rd, route, p0, rx, rz, slotIdx) {
-  const slots = [[0, 2.8], [-7.5, -2.8], [-7.5, 2.8], [-15.5, -2.8], [-15.5, 2.8]];
+  const slots = [[4.5, 3.4], [-6.5, 3.4], [-6.5, -3.4], [10, -3.4], [10, 3.4]];
   const [ds, lat] = slots[slotIdx % slots.length];
   const sp = route.sample(ds);
   const look = rd.look || {};
@@ -164,9 +175,9 @@ export function startRaceNow(kind, def) {
   const rivals = rivalDefs.map((rd, i) => makeRival(rd, route, p0, rx, rz, i));
   const traffic = spawnTraffic(routeDef.traffic, player.x, player.z);
   const gates = { next: null, finish: null, start: null };
-  gates.start = makeGate(0xffc24b, 18.4, 8.4, true); placeGate(gates.start, { x: p0.x, z: p0.z, yaw: startYaw });
-  gates.finish = makeGate(0xffc24b, 18.4, 8.4, true); placeGate(gates.finish, cps[cps.length - 1]);
-  gates.next = makeGate(0x19e3ff, 18.4, 8.4, false);
+  gates.start = makeGate(0xffc24b, 22, 8.8, true); placeGate(gates.start, { x: p0.x, z: p0.z, yaw: startYaw });
+  gates.finish = makeGate(0xffc24b, 22, 8.8, true); placeGate(gates.finish, cps[cps.length - 1]);
+  gates.next = makeGate(0x19e3ff, 22, 8.8, false);
   world.scene.add(gates.start, gates.finish, gates.next);
   if (kind === 'checkpoint') gates.start.visible = false;
   gates.next.visible = !!(cps[0] && !cps[0].finish);
@@ -181,7 +192,7 @@ export function startRaceNow(kind, def) {
 
 export function startFreeRoam() {
   ensureAudio(); clearRace(); ensurePlayerVisual(); funReset();
-  Object.assign(player, { x: 55, z: 550, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
+  Object.assign(player, { x: 1283, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
   player.stats = D.computeStats(D.CAR_BY_ID[save.carId], save.cars[save.carId].mods);
   const traffic = spawnTraffic(22, player.x, player.z);
   race = { kind: 'free', def: { name: 'FREE ROAM', id: 'free', route: '' }, route: null, cps: [], nextCp: 0, playerS: 0, rivals: [], traffic, elapsed: 0, countdown: 0, state: 'run', timer: 0, timerMax: 0, gates: {}, pos: 1, finishPlace: 0, music: 'rush', cpFlash: 0, goShow: 0 };
@@ -195,10 +206,10 @@ export function startFreeRoam() {
 // =================================================================== camera
 export function cameraSnap() {
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
-  raceCam.position.set(player.x - fx * 9.5, terrainHeight(player.x, player.z) + 4.2, player.z - fz * 9.5);
-  camState.lx = player.x + fx * 5; camState.ly = terrainHeight(player.x, player.z) + 1.2; camState.lz = player.z + fz * 5;
+  raceCam.position.set(player.x - fx * 6.6, terrainHeight(player.x, player.z) + 3.2, player.z - fz * 6.6);
+  camState.lx = player.x + fx * 6.5; camState.ly = terrainHeight(player.x, player.z) + 1.0; camState.lz = player.z + fz * 6.5;
   raceCam.lookAt(camState.lx, camState.ly, camState.lz);
-  raceCam.fov = 58; raceCam.updateProjectionMatrix();
+  raceCam.fov = 60; raceCam.updateProjectionMatrix();
 }
 
 export function updateRaceCamera(dt, inp) {
@@ -206,7 +217,7 @@ export function updateRaceCamera(dt, inp) {
   const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
   const speed = Math.abs(p.vF);
   const boosting = p.boosting && inp && inp.throttle;
-  const back = 5.7 + speed * 0.032 + (boosting ? 0.9 : 0), up = 2.25 + speed * 0.008;
+  const back = 5.9 + speed * 0.028 + (boosting ? 0.8 : 0), up = 2.7 + speed * 0.011;
   const tx = p.x - fx * back, tz = p.z - fz * back;
   const k = 1 - Math.exp(-dt * 5.2), k2 = 1 - Math.exp(-dt * 9);
   const cx = raceCam.position.x + (tx - raceCam.position.x) * k;
@@ -214,14 +225,14 @@ export function updateRaceCamera(dt, inp) {
   let ty = terrainHeight(tx, tz) + up; ty = Math.max(ty, terrainHeight(cx, cz) + 1.5);
   const cy = raceCam.position.y + (ty - raceCam.position.y) * k;
   camState.lx += (p.x + fx * 6.5 - camState.lx) * k2;
-  camState.ly += (terrainHeight(p.x, p.z) + 1.15 - camState.ly) * k2;
+  camState.ly += (terrainHeight(p.x, p.z) + 1.05 - camState.ly) * k2;
   camState.lz += (p.z + fz * 6.5 - camState.lz) * k2;
   const sh = boosting ? Math.max(decayShake(dt), 0.16) : decayShake(dt);
   let sx = 0, sy = 0, sz = 0;
   if (sh > 0.002) { sx = (Math.random() - 0.5) * sh * 0.55; sy = (Math.random() - 0.5) * sh * 0.42; sz = (Math.random() - 0.5) * sh * 0.55; }
   raceCam.position.set(cx + sx, cy + sy, cz + sz);
   raceCam.lookAt(camState.lx + sx * 0.4, camState.ly + sy * 0.4, camState.lz + sz * 0.4);
-  const tf = 58 + (boosting ? 15 : 0) + Math.min(6, speed * 0.075);
+  const tf = 60 + (boosting ? 14 : 0) + Math.min(6, speed * 0.075);
   raceCam.fov += (tf - raceCam.fov) * Math.min(1, dt * (boosting ? 6 : 4));
   raceCam.updateProjectionMatrix();
 }

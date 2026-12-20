@@ -286,3 +286,10 @@ button, input { font-family: inherit; }
   .menu-nav .btn { padding: 11px 22px; font-size: 15px; }
   .menu-stats { display: none; }
 }
+
+.menu-credit { margin-top: 10px; font: 500 10px/1.4 system-ui, sans-serif; letter-spacing: 1.2px; color: rgba(170,195,225,.55); text-transform: uppercase; }
+.ev-area { margin: 20px 0 8px; font: italic 900 15px/1 "Arial Black", Impact, sans-serif; letter-spacing: 3px; color: #7fe9ff; text-shadow: 0 0 12px rgba(25,227,255,.5); display: flex; align-items: center; gap: 12px; }
+.ev-area::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(25,227,255,.5), transparent); }
+.card-streets { margin: 6px 0 0; font: 700 11px/1.5 "Arial Black", Impact, sans-serif; letter-spacing: 1.2px; color: #9fd8ff; text-transform: uppercase; }
+.card-tip { margin: 8px 0 0; font: 600 12px/1.4 system-ui, sans-serif; color: #ffe08a; }
+.card-tip::before { content: "SETUP TIP  "; font-weight: 800; letter-spacing: 1.5px; color: #ffb347; }

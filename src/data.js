@@ -1,4 +1,5 @@
 // SF Underground - game data: cars, mods, routes, rivals, events.
+import { SF_ROUTES } from './sfdata.js';
 
 // Road grid lines: R(i) = -605 + 110*i for i = 0..11 (x = east, z = south, north is -z)
 export const R = (i) => -605 + 110 * i;
@@ -190,100 +191,149 @@ export function rankOf(respect) {
   return r.name;
 }
 
-// ---------------------------------------------------------------- Routes
-// Waypoint corners on the street grid. spacing = checkpoint spacing in meters.
-export const ROUTES = {
-  // Sprints
-  embarcadero_run: { pts: [[R(1), -605], [R(11), -605], [R(11), R(4)]], spacing: 270, traffic: 15, music: 'chase' },
-  market_burn: { pts: [[-385, 495], [605, -605], [-55, -605]], spacing: 300, traffic: 16, music: 'rush' },
-  lombard_bay: { pts: [[R(1), R(1)], [R(11), R(1)], [R(11), -605], [R(6), -605]], spacing: 280, traffic: 16, music: 'rush' },
-  chinatown_sprint: { pts: [[R(6), 495], [R(6), -605], [R(9), -605]], spacing: 250, traffic: 14, music: 'chase' },
-  // Rival ladder
-  golden_gate_dash: { pts: [[R(6), -605], [R(1), -605], [R(1), R(5)]], spacing: 250, traffic: 10, music: 'chase' },
-  nob_hill_nights: { pts: [[R(6), 605], [R(6), R(6)], [R(1), R(6)], [R(1), R(2)]], spacing: 260, traffic: 12, music: 'rush' },
-  russian_hill_riot: { pts: [[R(1), 495], [R(1), R(1)], [R(6), R(1)], [R(6), -605], [R(9), -605]], spacing: 270, traffic: 14, music: 'hype' },
-  market_mayhem: { pts: [[R(1), 495], [-385, 495], [605, -605], [R(7), -605]], spacing: 300, traffic: 15, music: 'hype' },
-  bay_bridge_finale: { pts: [[R(9), 605], [R(9), R(6)], [R(5), R(6)], [R(5), -605], [R(1), -605], [R(1), R(4)]], spacing: 280, traffic: 16, music: 'finale' },
-  // Checkpoint rush
-  bay_to_breakers: { pts: [[R(1), -605], [R(11), -605], [-385, 495]], spacing: 235, traffic: 9, music: 'rush' },
+// ---------------------------------------------------------------- Routes (real San Francisco streets, baked from OpenStreetMap)
+// Map data (c) OpenStreetMap contributors, ODbL 1.0. Each route follows the named streets listed in SF_ROUTES[id].streets.
+const ROUTE_MUSIC = {
+  embarcadero: 'chase', market: 'rush', chinatown: 'hype', lombard: 'hype', mission: 'rush', soma: 'chase', haight: 'fogline',
+  twinpeaks: 'finale', greathighway: 'finale', marina: 'fogline', baybridge: 'chase', goldengate: 'finale', northbeach: 'hype', sunset: 'rush',
 };
+const ROUTE_TRAFFIC = { market: 16, embarcadero: 15, baybridge: 8, goldengate: 8, greathighway: 6, twinpeaks: 4, soma: 14, mission: 12, sunset: 8, haight: 8 };
+export const ROUTES = {};
+for (const id in SF_ROUTES) {
+  const r = SF_ROUTES[id];
+  // the Embarcadero Run starts at the Ferry Building and heads north along the piers
+  const pts = id === 'embarcadero' ? r.pts.slice().reverse() : r.pts;
+  ROUTES[id] = { pts, streets: r.streets.filter((s) => s && !/^unnamed/i.test(s)), len: r.len, spacing: Math.max(190, Math.min(340, Math.round(r.len / 9))), traffic: ROUTE_TRAFFIC[id] || 10, music: ROUTE_MUSIC[id] || 'rush' };
+}
 
-// ---------------------------------------------------------------- Events
+// ---------------------------------------------------------------- Race series: 14 named SF routes grouped by area
+export const SF_AREAS = ['Waterfront', 'Downtown', 'Hills & North', 'Mission & Castro', 'West Side'];
+
+// tip = which car or upgrade suits this route (shown on the race card)
 export const SPRINTS = [
   {
-    id: 'spr_embarcadero', name: 'Embarcadero Run', route: 'embarcadero_run',
-    desc: 'Waterfront sweep under the Bay Bridge lights.', prize: 3000, respect: 110,
-    ai: [
-      { name: 'Vega', car: 'kaze', f: 0.845, paint: '#00e5ff' },
-      { name: 'Rico', car: 'bayline', f: 0.885, paint: '#ffb400' },
-      { name: 'Nyx', car: 'aurelia', f: 0.915, paint: '#ff2bd6' },
-    ],
+    id: 'spr_embarcadero', name: 'Embarcadero Run', area: 'Waterfront', route: 'embarcadero',
+    desc: 'Wide waterfront boulevard: past the Ferry Building and the piers to Fisherman\'s Wharf.',
+    tip: 'Top speed route: bring a turbo or a Stage 2 engine.', prize: 3400, respect: 110,
+    ai: [{ name: 'Vega', car: 'kaze', f: 0.84, paint: '#00e5ff' }, { name: 'Rico', car: 'bayline', f: 0.885, paint: '#ffb400' }, { name: 'Nyx', car: 'aurelia', f: 0.915, paint: '#ff2bd6' }],
   },
   {
-    id: 'spr_chinatown', name: 'Chinatown Sprint', route: 'chinatown_sprint',
-    desc: 'Through the Dragon Gate, downhill to the Bay.', prize: 4200, respect: 140,
-    ai: [
-      { name: 'Suki', car: 'kaze', f: 0.875, paint: '#b6ff1a' },
-      { name: 'Onyx', car: 'vortex', f: 0.92, paint: '#8a5cff' },
-    ],
+    id: 'spr_market', name: 'Market Street Sprint', area: 'Waterfront', route: 'market',
+    desc: 'Castro to the Ferry Building down the real diagonal of Market Street.',
+    tip: 'Long straights and tram tracks: nitrous and a high top speed win here.', prize: 4200, respect: 140,
+    ai: [{ name: 'Mara', car: 'bayline', f: 0.87, paint: '#35d6a4' }, { name: 'Tito', car: 'aurelia', f: 0.915, paint: '#ff5e3a' }, { name: 'Blaze', car: 'vortex', f: 0.945, paint: '#e8ecf2' }],
   },
   {
-    id: 'spr_market', name: 'Market Street Burn', route: 'market_burn',
-    desc: 'Diagonal dash to the Ferry Building.', prize: 5200, respect: 170,
-    ai: [
-      { name: 'Mara', car: 'bayline', f: 0.88, paint: '#35d6a4' },
-      { name: 'Tito', car: 'aurelia', f: 0.92, paint: '#ff5e3a' },
-      { name: 'Blaze', car: 'vortex', f: 0.95, paint: '#e8ecf2' },
-    ],
+    id: 'spr_soma', name: 'SoMa Circuit', area: 'Downtown', route: 'soma',
+    desc: 'Folsom, Howard, 3rd and Townsend: a tight warehouse loop.',
+    tip: 'Short block corners: handling, rims and the street wing help.', prize: 3800, respect: 130,
+    ai: [{ name: 'Rook', car: 'kaze', f: 0.86, paint: '#8a5cff' }, { name: 'Echo', car: 'aurelia', f: 0.905, paint: '#ffe066' }],
   },
   {
-    id: 'spr_lombard', name: 'Lombard to the Bay', route: 'lombard_bay',
-    desc: 'Crooked curves on Russian Hill, then the waterfront.', prize: 7000, respect: 220,
-    ai: [
-      { name: 'Kiko', car: 'aurelia', f: 0.9, paint: '#3ea6ff' },
-      { name: 'Dex', car: 'vortex', f: 0.94, paint: '#ff1f4b' },
-      { name: 'Wraith', car: 'phantom', f: 0.97, paint: '#0b0d12' },
-    ],
+    id: 'spr_baybridge', name: 'Bay Bridge Approach', area: 'Downtown', route: 'baybridge',
+    desc: 'SoMa onto the Bay Bridge and back under the LED lights.',
+    tip: 'Flat and fast: turbo, nitrous and top speed.', prize: 6200, respect: 200,
+    ai: [{ name: 'Static', car: 'vortex', f: 0.89, paint: '#20e3ff' }, { name: 'Nova', car: 'phantom', f: 0.94, paint: '#0b0d12' }],
+  },
+  {
+    id: 'spr_chinatown', name: 'Chinatown Climb', area: 'Hills & North', route: 'chinatown',
+    desc: 'Dragon Gate up Grant Avenue and over to Nob Hill.',
+    tip: 'Steep and narrow: acceleration and handling beat top speed.', prize: 4200, respect: 140,
+    ai: [{ name: 'Suki', car: 'kaze', f: 0.86, paint: '#b6ff1a' }, { name: 'Onyx', car: 'vortex', f: 0.91, paint: '#8a5cff' }],
+  },
+  {
+    id: 'spr_lombard', name: 'Lombard Loop', area: 'Hills & North', route: 'lombard',
+    desc: 'Russian Hill, the crooked block on Lombard Street and Hyde Street.',
+    tip: 'Very tight hairpins: grip, handling and a short car such as the Kite Hatch.', prize: 5000, respect: 170,
+    ai: [{ name: 'Loop', car: 'kaze', f: 0.85, paint: '#ff7a1f' }, { name: 'Piper', car: 'aurelia', f: 0.9, paint: '#ffd23c' }],
+  },
+  {
+    id: 'spr_twinpeaks', name: 'Twin Peaks Hillclimb', area: 'Hills & North', route: 'twinpeaks',
+    desc: 'Up Twin Peaks Boulevard to the lookout and back down to the Castro.',
+    tip: 'Long climbs and steep hairpins: engine and handling upgrades.', prize: 7200, respect: 230,
+    ai: [{ name: 'Crest', car: 'aurelia', f: 0.88, paint: '#bcdcff' }, { name: 'Wraith', car: 'phantom', f: 0.94, paint: '#2a2e3a' }],
+  },
+  {
+    id: 'spr_marina', name: 'Marina and the Palace', area: 'Hills & North', route: 'marina',
+    desc: 'Marina Green to Fort Mason and the Palace of Fine Arts and back.',
+    tip: 'Flowing bends: a balanced car with the street kit.', prize: 4600, respect: 150,
+    ai: [{ name: 'Mika', car: 'aurelia', f: 0.87, paint: '#3ea6ff' }, { name: 'Dune', car: 'bayline', f: 0.905, paint: '#e8a08a' }],
+  },
+  {
+    id: 'spr_goldengate', name: 'Golden Gate Run', area: 'Hills & North', route: 'goldengate',
+    desc: 'From the Presidio up onto the Golden Gate Bridge.',
+    tip: 'Long uphill ramp to the bridge: acceleration and turbo.', prize: 7600, respect: 250,
+    ai: [{ name: 'Foghorn', car: 'vortex', f: 0.89, paint: '#b312ff' }, { name: 'Kingpin', car: 'phantom', f: 0.95, paint: '#d3121f' }],
+  },
+  {
+    id: 'spr_northbeach', name: 'North Beach Nights', area: 'Hills & North', route: 'northbeach',
+    desc: 'Columbus Avenue and Broadway around Washington Square.',
+    tip: 'Tight city grid: nimble handling and good brakes.', prize: 4400, respect: 150,
+    ai: [{ name: 'Espresso', car: 'kaze', f: 0.86, paint: '#ff5e3a' }, { name: 'Bella', car: 'aurelia', f: 0.905, paint: '#7b2cff' }],
+  },
+  {
+    id: 'spr_mission', name: 'Mission District Dash', area: 'Mission & Castro', route: 'mission',
+    desc: '24th to 16th on Mission Street and Valencia Street.',
+    tip: 'Flat grid with calm corners: top speed and nitrous.', prize: 4000, respect: 130,
+    ai: [{ name: 'Jax', car: 'vortex', f: 0.87, paint: '#b312ff' }, { name: 'Dolores', car: 'bayline', f: 0.91, paint: '#35d6a4' }],
+  },
+  {
+    id: 'spr_haight', name: 'Haight to the Park', area: 'West Side', route: 'haight',
+    desc: 'Haight-Ashbury through Golden Gate Park on John F Kennedy Drive.',
+    tip: 'Sweeping park bends and gentle hills: handling and exhaust.', prize: 4400, respect: 150,
+    ai: [{ name: 'Haze', car: 'bayline', f: 0.86, paint: '#ffb400' }, { name: 'Flower', car: 'aurelia', f: 0.9, paint: '#35d6a4' }],
+  },
+  {
+    id: 'spr_greathighway', name: 'Great Highway Blast', area: 'West Side', route: 'greathighway',
+    desc: 'Ocean Beach straight down the Great Highway.',
+    tip: 'Pure speed: turbo, nitrous and a low, fast car.', prize: 5200, respect: 180,
+    ai: [{ name: 'Surf', car: 'vortex', f: 0.9, paint: '#3ea6ff' }, { name: 'Salt', car: 'phantom', f: 0.95, paint: '#e8ecf2' }],
+  },
+  {
+    id: 'spr_sunset', name: 'Sunset Boulevard Long Haul', area: 'West Side', route: 'sunset',
+    desc: '19th Avenue to Sloat, then north on Sunset Boulevard.',
+    tip: 'Long route: top speed, nitrous and a comfy suspension (handling).', prize: 6800, respect: 220,
+    ai: [{ name: 'Dusk', car: 'aurelia', f: 0.89, paint: '#ff9d00' }, { name: 'Ember', car: 'vortex', f: 0.93, paint: '#ff1f4b' }],
   },
 ];
 
 export const CHECKPOINTS = [
   {
-    id: 'cp_bay', name: 'Bay to Breakers', route: 'bay_to_breakers',
-    desc: 'Beat the clock. Every gate you clear adds time.', prize: 4800, respect: 200,
-    startTime: 28, bonus: 6.5,
+    id: 'cp_twinpeaks', name: 'Twin Peaks Time Attack', route: 'twinpeaks',
+    desc: 'Beat the clock up Twin Peaks and down again. Every gate adds time.', prize: 5200, respect: 200,
+    startTime: 42, bonus: 7,
   },
 ];
 
 export const RIVALS = [
   {
     id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'KAZE GT',
-    f: 0.86, route: 'golden_gate_dash', prize: 3200, respect: 160, paint: '#ff5a1f',
+    f: 0.85, route: 'haight', prize: 3200, respect: 160, paint: '#ff5a1f',
     quote: "Fog's thick tonight. Try to keep up.",
     look: { paint: '#ff5a1f', finish: 1, rims: 1, spoiler: 2, kit: 1, neon: 'amber', tint: 2, exhaust: 1 },
   },
   {
     id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'AURELIA RS',
-    f: 0.89, route: 'nob_hill_nights', prize: 5200, respect: 230, paint: '#20e3ff',
-    quote: "Nob Hill eats brakes. Hope yours are fresh.",
+    f: 0.89, route: 'marina', prize: 5200, respect: 230, paint: '#20e3ff',
+    quote: 'Marina curves are mine. Watch the Palace rotunda.',
     look: { paint: '#3ea6ff', finish: 1, rims: 2, spoiler: 1, kit: 1, neon: 'cyan', tint: 2, exhaust: 2 },
   },
   {
     id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'VORTEX V8',
-    f: 0.93, route: 'russian_hill_riot', prize: 8500, respect: 340, paint: '#b312ff',
-    quote: "Eight cylinders, no manners. Move.",
+    f: 0.93, route: 'mission', prize: 8500, respect: 340, paint: '#b312ff',
+    quote: '24th to 16th on Mission. Eight cylinders, no manners.',
     look: { paint: '#7b2cff', finish: 0, rims: 2, spoiler: 3, kit: 2, neon: 'magenta', tint: 3, exhaust: 2 },
   },
   {
     id: 'nadia', name: 'Nadia Volkov', crew: 'Bayline Syndicate', car: 'phantom', carName: 'PHANTOM X',
-    f: 0.97, route: 'market_mayhem', prize: 14000, respect: 500, paint: '#ffe600',
-    quote: "Market Street is mine after midnight.",
+    f: 0.97, route: 'northbeach', prize: 14000, respect: 500, paint: '#ffe600',
+    quote: 'North Beach after midnight belongs to me.',
     look: { paint: '#b6ff1a', finish: 1, rims: 3, spoiler: 3, kit: 2, neon: 'lime', tint: 3, exhaust: 2 },
   },
   {
     id: 'kingpin', name: 'KINGPIN', crew: 'The Underground', car: 'phantom', carName: 'PHANTOM X',
-    f: 1.01, route: 'bay_bridge_finale', prize: 25000, respect: 750, paint: '#ff1f4b',
-    quote: "You want the crown? Come take it off my bumper.",
+    f: 1.01, route: 'baybridge', prize: 25000, respect: 750, paint: '#ff1f4b',
+    quote: 'You want the crown? Come take it off my bumper on the Bay Bridge.',
     look: { paint: '#d3121f', finish: 3, rims: 3, spoiler: 3, kit: 2, neon: 'red', tint: 3, exhaust: 2 },
   },
 ];

@@ -13,7 +13,7 @@ const launch = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-u
 const errors = [];
 const watch = (page, tag) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${tag}] ${m.text()}`); });
-  page.on('pageerror', (e) => { errors.push(`[${tag}] ${e.message}`); console.log('PAGEERROR [' + tag + '] ' + e.message); });
+  page.on('pageerror', (e) => errors.push(`[${tag}] ${e.message}`));
 };
 const browser = await chromium.launch(launch);
 
@@ -21,10 +21,17 @@ const browser = await chromium.launch(launch);
 {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   watch(page, 'desktop');
-  page.setDefaultTimeout(300000);
-  const jpg = async (name) => { await page.screenshot({ path: SHOT + name + '.jpg', type: 'jpeg', quality: 82 }); console.log('shot ' + name); };
+  page.setDefaultTimeout(240000);
+  const jpg = (name) => page.screenshot({ path: SHOT + name + '.jpg', type: 'jpeg', quality: 82 });
+  const runRace = async (kind, id) => {
+    await page.evaluate(([k, i]) => window.__sfu.startById(k, i), [kind, id]);
+    await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__sfu.skipCountdown());
+    await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  };
   await page.goto(URL, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__sfuReady === true, null, { timeout: 480000 });
+  await page.waitForFunction(() => window.__sfuReady === true, null, { timeout: 150000 });
   await page.waitForTimeout(3000);
   await page.click('#crew-name'); await page.keyboard.type('FOG RUNNERS'); await page.click('#crew-save');
   await page.waitForTimeout(2200);
@@ -38,28 +45,33 @@ const browser = await chromium.launch(launch);
   await page.waitForTimeout(2200);
   await jpg('garage');
 
+  // 14 real SF races grouped by area
   await page.click('#garage [data-back="menu"]'); await page.waitForTimeout(1400);
   await page.click('#btn-race'); await page.waitForTimeout(1400);
+  await page.click('#event-tabs .tab[data-tab="sprints"]'); await page.waitForTimeout(1200);
   await jpg('events');
 
+  // Embarcadero Run: first race card in the Waterfront group
   await page.click('#event-list .card button');
-  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 30000 });
   await page.waitForTimeout(700);
   await page.evaluate(() => window.__sfu.skipCountdown());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 20000 });
-  await page.evaluate(() => window.__sfu.sim(5.4, { throttle: true }));
-  await page.waitForTimeout(2200);
-  await jpg('race');
+  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  await page.evaluate(() => { window.__sfu.placeOnRoute(45, 24); window.__sfu.sim(1.0, { throttle: true }); });
+  await page.waitForTimeout(2000);
+  await jpg('embarcadero');
 
-  // boost moment: flames, speed lines, FOV kick
-  await page.evaluate(() => window.__sfu.sim(0.75, { throttle: true, boost: true }));
-  await page.waitForTimeout(350);
-  await jpg('boost');
+  // boost moment on the Embarcadero: flames, speed lines, FOV kick, big guidance arrow (real keys held so boost stays on)
+  await page.evaluate(() => window.__sfu.placeOnRoute(70, 34));
+  await page.keyboard.down('ArrowUp'); await page.keyboard.down('Shift');
+  await page.waitForTimeout(1600);
+  await jpg('embarcadero-boost');
+  await page.keyboard.up('ArrowUp'); await page.keyboard.up('Shift');
 
   // mid-race upgrade pick: warp to the first gate, the game opens the card pick
   await page.evaluate(() => window.__sfu.warpToNextCp());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'pick', null, { timeout: 15000 }).catch(() => {});
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => window.__sfu.race?.state === 'pick', null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(800);
   await jpg('upgrade');
   await page.evaluate(() => window.__sfu.pickFirst());
   await page.waitForTimeout(900);
@@ -75,23 +87,37 @@ const browser = await chromium.launch(launch);
   await page.evaluate(() => { const b = [...document.querySelectorAll('#res-buttons .btn')].find((x) => x.textContent === 'HUB'); if (b) b.click(); });
   await page.waitForTimeout(1500);
 
-  // Checkpoint Rush
-  await page.evaluate(() => window.__sfu.startById('checkpoint', 'x'));
-  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 15000 });
-  await page.evaluate(() => window.__sfu.skipCountdown());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 20000 });
-  await page.evaluate(() => { window.__sfu.warpToNextCp(); window.__sfu.sim(0.5, { throttle: true }); window.__sfu.sim(2.2, { throttle: true }); });
+  // Twin Peaks Hillclimb: real climbs and hairpins
+  await runRace('sprint', 'spr_twinpeaks');
+  await page.evaluate(() => { window.__sfu.placeOnRoute(40, 20); window.__sfu.sim(1.2, { throttle: true }); });
   await page.waitForTimeout(2200);
-  await jpg('checkpoint');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await jpg('twinpeaks');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.click('#pause-quit'); await page.waitForTimeout(1200);
 
-  // Free Roam near the Chinatown gate
+  // Mission District Dash: 24th to 16th on Mission and Valencia
+  await runRace('sprint', 'spr_mission');
+  await page.evaluate(() => { window.__sfu.placeOnRoute(30, 22); window.__sfu.sim(1.2, { throttle: true }); });
+  await page.waitForTimeout(2200);
+  await jpg('mission');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.click('#pause-quit'); await page.waitForTimeout(1200);
+
+  // Free Roam: Grant Avenue, Chinatown, heading for the Dragon Gate
   await page.evaluate(() => window.__sfu.startById('free', 'x'));
-  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 15000 });
-  await page.evaluate(() => { const p = window.__sfu.player; p.x = 55; p.z = -232; p.yaw = Math.PI; p.vx = 0; p.vz = -22; window.__sfu.sim(0.02, { throttle: true }); window.__sfu.sim(1.5, { throttle: true }); });
+  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
+  await page.evaluate(() => { const p = window.__sfu.player; p.x = 1283; p.z = -596; p.yaw = Math.PI; p.vx = 0; p.vz = -16; window.__sfu.sim(0.75, { throttle: true }); });
   await page.waitForTimeout(2400);
   await jpg('freeroam');
+
+  // Checkpoint Rush: Twin Peaks time attack
+  await page.evaluate(() => window.__sfu.startById('checkpoint', 'x'));
+  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
+  await page.evaluate(() => window.__sfu.skipCountdown());
+  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  await page.evaluate(() => { window.__sfu.placeOnRoute(25, 18); window.__sfu.sim(0.5, { throttle: true }); window.__sfu.sim(2.2, { throttle: true }); });
+  await page.waitForTimeout(2200);
+  await jpg('checkpoint');
   await page.close();
 }
 
@@ -100,10 +126,10 @@ const browser = await chromium.launch(launch);
   const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   watch(page, 'mobile');
-  page.setDefaultTimeout(300000);
-  const jpg = async (name) => { await page.screenshot({ path: SHOT + name + '.jpg', type: 'jpeg', quality: 82 }); console.log('shot ' + name); };
+  page.setDefaultTimeout(240000);
+  const jpg = (name) => page.screenshot({ path: SHOT + name + '.jpg', type: 'jpeg', quality: 82 });
   await page.goto(URL, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.__sfuReady === true, null, { timeout: 480000 });
+  await page.waitForFunction(() => window.__sfuReady === true, null, { timeout: 150000 });
   await page.waitForTimeout(2500);
   await jpg('mobile-menu');
   await page.tap('#btn-garage'); await page.waitForTimeout(3500);
@@ -112,8 +138,8 @@ const browser = await chromium.launch(launch);
   await page.evaluate(() => window.__sfu.startById('rival', 'dante'));
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
   await page.evaluate(() => window.__sfu.skipCountdown());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 20000 });
-  await page.evaluate(() => window.__sfu.sim(4.5, { throttle: true }));
+  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  await page.evaluate(() => { window.__sfu.placeOnRoute(30, 16); window.__sfu.sim(1.6, { throttle: true }); });
   await page.waitForTimeout(2400);
   await jpg('mobile-race');
   await ctx.close();
