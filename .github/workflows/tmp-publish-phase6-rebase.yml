@@ -1,0 +1,32 @@
+name: Publish phase-6-rebase
+on:
+  push:
+    branches: [tmp-publish-phase6-rebase]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Merge phase-6-sound into main and resolve conflicts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B phase-6-rebase 10b37e32c0ee8e392aed2864432ad8c73bfd7890
+          git merge --no-commit --no-ff origin/phase-6-sound || true
+          node scripts/tmp-resolve-phase6.mjs
+          ! grep -n "<<<<<<<\\|>>>>>>>" index.html src/main.js
+          git add index.html src/main.js
+          git commit --no-edit
+          npm ci
+          npm run build
+          git add game.js vendor/three-bundle.js
+          if ! git diff --cached --quiet; then git commit -q -m "Rebuild game.js after merging Phase 6 sound into main"; fi
+          git log --oneline -3
+          git push origin phase-6-rebase
