@@ -1,0 +1,466 @@
+// PHASE 6 (SOUND) - original synth soundtrack (5 tracks) and the instrument/sequencer engine.
+// Used when the recorded music pack (public/music/*.ogg) is not installed. No audio files needed.
+
+const NOTE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+function nm(name) {
+  const m = /^([A-G]#?)(-?\d)$/.exec(name);
+  return 12 * (parseInt(m[2], 10) + 1) + NOTE[m[1]];
+}
+export const hz = (name) => 440 * Math.pow(2, (nm(name) - 69) / 12);
+
+// ------------------------------------------------------------------ music tracks
+// Each track: bpm, bars (loop length), step(step16, bar, absBar, t, S) where S = the synth band.
+export const TRACKS = {
+  // ---- Menu theme: dreamy synthwave
+  fogline: {
+    bpm: 100, bars: 16,
+    step(st, bar, abs, t, S) {
+      const sd = 60 / 100 / 4;
+      const loop = abs % this.bars;
+      const chordIdx = bar % 4;
+      const roots = ['A2', 'F2', 'C3', 'G2'];
+      const chords = [
+        ['A3', 'C4', 'E4'], ['F3', 'A3', 'C4'], ['C4', 'E4', 'G4'], ['G3', 'B3', 'D4'],
+      ];
+      const root = roots[chordIdx];
+      const ch = chords[chordIdx];
+      if (st === 0) S.pad(t, ch, 2.25, 0.055, 950, 0.5);
+      if (st % 2 === 0) {
+        const oct = (st === 6 || st === 14) ? 12 : 0;
+        S.bass(t, hz(root) * Math.pow(2, oct / 12), sd * 1.8, 0.15, 'sawtooth', 520, 6);
+      }
+      if (st === 0 || st === 8) S.kick(t, 0.55, 150, 0.3);
+      if (loop >= 4 && st === 12) S.snare(t, 0.11, 0.14);
+      if (loop >= 1 && st % 4 === 2) S.hat(t, 0.05, false);
+      // arpeggio
+      const arp = [1, 2, 1, 2, 0, 1, 2, 1][st % 8];
+      if (loop < 8) S.pluck(t, hz(ch[arp]) * (st % 8 >= 4 ? 2 : 1), sd * 1.6, 0.045, 'square', 2400, 7, 0.35);
+      // lead phrases
+      if (loop >= 8) {
+        const ph = loop < 12 ? 0 : 1;
+        const pos = (loop % 4) * 16 + st;
+        const mel = ph === 0 ? [
+          [0, 'E5', 8], [8, 'G5', 8], [16, 'A5', 12], [28, 'G5', 4],
+          [32, 'E5', 8], [40, 'C5', 8], [48, 'D5', 12], [60, 'E5', 4],
+        ] : [
+          [0, 'A5', 6], [6, 'G5', 6], [12, 'E5', 8], [20, 'D5', 4], [24, 'C5', 8],
+          [32, 'G4', 8], [40, 'B4', 8], [48, 'D5', 8], [56, 'E5', 8],
+        ];
+        for (const [ms, n, len] of mel) {
+          if (ms === pos) S.lead(t, hz(n), len * sd * 0.92, 0.085, 2600, 0.32, 'sawtooth', 4.5);
+        }
+      }
+    },
+  },
+
+  // ---- Race: upbeat synthwave / electro
+  chase: {
+    bpm: 124, bars: 8,
+    step(st, bar, abs, t, S) {
+      const sd = 60 / 124 / 4;
+      const loop = abs % this.bars;
+      const ci = loop % 4;
+      const roots = ['E2', 'C2', 'G2', 'D2'];
+      const chords = [
+        ['E4', 'G4', 'B4', 'E5'], ['C4', 'E4', 'G4', 'C5'], ['G4', 'B4', 'D5', 'G5'], ['D4', 'F#4', 'A4', 'D5'],
+      ];
+      const root = roots[ci], ch = chords[ci];
+      if (st === 0 || st === 4 || st === 8 || st === 12) S.kick(t, 0.6, 155, 0.26);
+      if (st === 4 || st === 12) S.clap(t, 0.17);
+      if (st === 2 || st === 6 || st === 10 || st === 14) S.hat(t, 0.075, true);
+      if (st % 2 === 1) S.hat(t, 0.035, false);
+      const offs = [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 7, 12, 7];
+      S.bass(t, hz(root) * Math.pow(2, offs[st] / 12), sd * 0.86, 0.15, 'sawtooth', 460, 8);
+      // chord stabs
+      if (st === 0 || st === 3 || st === 6 || st === 10 || st === 13) {
+        for (const n of ch) S.pluck(t, hz(n), sd * 1.5, 0.03, 'sawtooth', 3000, 4, 0.25, -8);
+      }
+      if (loop >= 4) {
+        const pos = (loop % 4) * 16 + st;
+        const mel = loop < 6 ? [
+          [0, 'B4', 4], [4, 'E5', 4], [8, 'G5', 6], [14, 'F#5', 2],
+          [16, 'E5', 8], [24, 'D5', 4], [28, 'B4', 4],
+          [32, 'C5', 4], [36, 'E5', 4], [40, 'G5', 6], [46, 'E5', 2],
+          [48, 'D5', 8], [56, 'B4', 4], [60, 'A4', 4],
+        ] : [
+          [0, 'B4', 4], [4, 'E5', 4], [8, 'A5', 6], [14, 'G5', 2],
+          [16, 'F#5', 6], [22, 'E5', 6], [28, 'D5', 4],
+          [32, 'G5', 4], [36, 'B5', 4], [40, 'A5', 6], [46, 'G5', 2],
+          [48, 'F#5', 8], [56, 'D5', 8],
+        ];
+        for (const [ms, n, len] of mel) {
+          if (ms === pos) S.lead(t, hz(n), len * sd * 0.9, 0.075, 2900, 0.3, 'sawtooth', 5);
+        }
+      }
+    },
+  },
+
+  // ---- Drum and bass for sprints and checkpoint rush
+  rush: {
+    bpm: 172, bars: 8,
+    step(st, bar, abs, t, S) {
+      const sd = 60 / 172 / 4;
+      const loop = abs % this.bars;
+      const odd = loop % 2 === 1;
+      // breakbeat
+      if (!odd) {
+        if (st === 0 || st === 10) S.kick(t, 0.58, 160, 0.2);
+        if (st === 4 || st === 12) S.snare(t, 0.22, 0.13);
+        if (st === 7) S.snare(t, 0.07, 0.08);
+        if (st === 14) S.hat(t, 0.07, true);
+      } else {
+        if (st === 0 || st === 6 || st === 10) S.kick(t, 0.58, 160, 0.2);
+        if (st === 4 || st === 12) S.snare(t, 0.22, 0.13);
+        if (st === 15) S.snare(t, 0.07, 0.07);
+      }
+      if (st % 2 === 0) S.hat(t, 0.035, false);
+      if (st === 11 || st === 13) S.hat(t, 0.028, false);
+      // sub bass roots per bar
+      const roots = ['D2', 'D2', 'D2', 'D2', 'A#1', 'A#1', 'C2', 'C2'];
+      const root = roots[loop];
+      const rf = hz(root);
+      if (st === 0) S.sub(t, rf, sd * 7, 0.3);
+      if (st === 8) S.sub(t, rf, sd * 3, 0.26);
+      if (st === 10) S.sub(t, rf * 2, sd * 2, 0.2);
+      if (st === 13) S.sub(t, rf * 1.5, sd * 2, 0.18);
+      // reese mid bass
+      if ([0, 3, 6, 8, 11, 14].includes(st)) S.bass(t, rf, sd * 1.7, 0.085, 'sawtooth', 380, 9, 14);
+      // pad
+      const chords = [
+        ['D3', 'F3', 'A3'], ['D3', 'F3', 'A3'], ['D3', 'F3', 'A3'], ['D3', 'F3', 'A3'],
+        ['A#2', 'D3', 'F3'], ['A#2', 'D3', 'F3'], ['C3', 'E3', 'G3'], ['C3', 'E3', 'G3'],
+      ];
+      if (st === 0) S.pad(t, chords[loop], sd * 15.5, 0.05, 820, 0.35);
+      // arp sparkle
+      const arpN = chords[loop][[0, 1, 2, 1, 0, 2, 1, 2][st % 8]];
+      S.pluck(t, hz(arpN) * 2, sd * 1.4, 0.032, 'triangle', 3600, 2, 0.3);
+      // rave stabs / hook
+      const hook = [
+        [0, 'A4'], [2, 'D5'], [6, 'F5'], [8, 'A5'], [11, 'F5'], [14, 'D5'],
+      ];
+      if (loop >= 4) {
+        for (const [hs, n] of hook) {
+          if (hs === st) S.lead(t, hz(n), sd * 1.5, 0.07, 2700, 0.3, 'square', 3);
+        }
+      }
+      if (loop === 7 && st >= 8) S.snare(t, 0.05 + (st - 8) * 0.02, 0.07);
+    },
+  },
+
+  // ---- Hype rap beat: 808s, bells, claps
+  hype: {
+    bpm: 92, bars: 8,
+    step(st, bar, abs, t, S) {
+      const sd = 60 / 92 / 4;
+      const loop = abs % this.bars;
+      const odd = loop % 2 === 1;
+      const roots = ['G1', 'G1', 'G1', 'G1', 'F1', 'F1', 'G1', 'G1'];
+      const chords = [
+        ['G2', 'D3', 'G3'], ['G2', 'D3', 'G3'], ['G2', 'D3', 'G3'], ['G2', 'D3', 'G3'],
+        ['F2', 'C3', 'F3'], ['F2', 'C3', 'F3'], ['G2', 'D3', 'G3'], ['G2', 'D3', 'G3'],
+      ];
+      const rf = hz(roots[loop]);
+      // drums
+      if (st === 0 || st === 7 || st === 10) S.kick(t, 0.6, 120, 0.24);
+      if (odd && st === 3) S.kick(t, 0.4, 120, 0.18);
+      if (st === 4 || st === 12) { S.snare(t, 0.2, 0.14, 170); S.clap(t, 0.12); }
+      if (st === 11) S.rim(t, 0.07);
+      if (st % 2 === 0) S.hat(t, 0.045, false);
+      if (odd && st >= 13) S.hat(t, 0.035, false);
+      if (st === 14) S.hat(t, 0.065, true);
+      // 808
+      if (st === 0) S.eight08(t, rf, sd * 5.2, 0.34, null);
+      if (st === 7) S.eight08(t, rf, sd * 2.6, 0.3, null);
+      if (st === 10) S.eight08(t, rf, sd * 4.2, 0.32, (loop % 4 === 3) ? rf * 2 : rf);
+      if (odd && st === 3) S.eight08(t, rf * 1.5, sd * 2.2, 0.22, null);
+      // dark bed
+      if (st === 0) {
+        S.pad(t, chords[loop], sd * 15.2, 0.05, 640, 0.25, 'sawtooth', 10);
+        if (loop === 4 || loop === 6) S.brass(t, chords[loop], 0.34, 0.085);
+      }
+      // bell hook (bars 4..7)
+      if (loop >= 4) {
+        const pos = (loop % 4) * 16 + st;
+        const mel = [
+          [0, 'D5', 4], [4, 'F5', 4], [8, 'G5', 6], [14, 'F5', 2],
+          [16, 'D5', 6], [22, 'C5', 2], [24, 'A#4', 6], [30, 'C5', 2],
+          [32, 'D5', 4], [36, 'F5', 4], [40, 'G5', 4], [44, 'A#5', 4],
+          [48, 'A5', 4], [52, 'G5', 4], [56, 'F5', 4], [60, 'D5', 4],
+        ];
+        for (const [ms, n, len] of mel) {
+          if (ms === pos) S.bell(t, hz(n), len * sd * 0.95, 0.085, 0.4);
+        }
+      }
+    },
+  },
+
+  // ---- Final rival: big-room trance / electro
+  finale: {
+    bpm: 138, bars: 16,
+    step(st, bar, abs, t, S) {
+      const sd = 60 / 138 / 4;
+      const loop = abs % this.bars;
+      const ci = loop % 8;
+      const roots = ['C2', 'C2', 'G#1', 'G#1', 'D#2', 'D#2', 'A#1', 'A#1'];
+      const chords = [
+        ['C4', 'D#4', 'G4'], ['C4', 'D#4', 'G4'], ['G#3', 'C4', 'D#4'], ['G#3', 'C4', 'D#4'],
+        ['D#4', 'G4', 'A#4'], ['D#4', 'G4', 'A#4'], ['A#3', 'D4', 'F4'], ['A#3', 'D4', 'F4'],
+      ];
+      const rf = hz(roots[ci]), ch = chords[ci];
+      if (st % 4 === 0) S.kick(t, 0.62, 155, 0.26);
+      if (st === 4 || st === 12) S.clap(t, 0.19);
+      if (st % 4 === 2) S.hat(t, 0.085, true);
+      if (st % 2 === 1) S.hat(t, 0.032, false);
+      // offbeat bass + rolling 16ths
+      if (st % 4 === 2) S.bass(t, rf, sd * 1.7, 0.16, 'sawtooth', 480, 7);
+      if (st % 2 === 0 && st % 4 !== 2) S.bass(t, rf, sd * 0.8, 0.06, 'square', 420, 4);
+      if (st === 0) S.pad(t, ch, sd * 15.4, 0.06, 1900, 0.08, 'sawtooth', 16, 5);
+      const arp = ch[[0, 1, 2, 1, 0, 1, 2, 1][st % 8]];
+      S.pluck(t, hz(arp) * 2, sd * 1.5, 0.038, 'sawtooth', 3200, 5, 0.3, -9);
+      if (loop >= 8) {
+        const pos = (loop % 8) * 16 + st;
+        const mel = loop < 12 ? [
+          [0, 'G5', 3], [3, 'G5', 3], [6, 'A#5', 4], [10, 'G5', 2], [12, 'F5', 4],
+          [16, 'D#5', 4], [20, 'G5', 4], [24, 'F5', 4], [28, 'D5', 4],
+          [32, 'G#5', 4], [36, 'C6', 4], [40, 'A#5', 6], [46, 'G#5', 2], [48, 'G5', 8],
+          [56, 'D#5', 4], [60, 'F5', 4],
+        ] : [
+          [0, 'G5', 3], [3, 'G5', 3], [6, 'A#5', 4], [10, 'C6', 2], [12, 'A#5', 4],
+          [16, 'G5', 4], [20, 'A#5', 4], [24, 'G#5', 4], [28, 'G5', 4],
+          [32, 'F5', 4], [36, 'G5', 4], [40, 'A#5', 4], [44, 'C6', 4],
+          [48, 'D6', 6], [54, 'A#5', 2], [56, 'G5', 8],
+        ];
+        for (const [ms, n, len] of mel) {
+          if (ms === pos) S.lead(t, hz(n), len * sd * 0.92, 0.07, 3200, 0.32, 'sawtooth', 5.5);
+        }
+      }
+      if (loop === 15 && st >= 8) S.snare(t, 0.06 + (st - 8) * 0.022, 0.07);
+    },
+  },
+};
+
+// All instruments render into `out` (the radio's music gain node) with a shared feedback delay.
+export class SynthBand {
+  constructor(ctx, noiseBuf, out) {
+    this.ctx = ctx;
+    this.noiseBuf = noiseBuf;
+    this.out = out;
+    this._timer = null;
+    this._step = 0;
+    this._nextTime = 0;
+    this._track = null;
+    this._errLogged = false;
+    this.trackName = null;
+    this.sendGain = ctx.createGain(); this.sendGain.gain.value = 1; this.sendGain.connect(out);
+    this.delayIn = ctx.createDelay(1.2);
+    this.delayIn.delayTime.value = 0.33;
+    const fb = ctx.createGain(); fb.gain.value = 0.34;
+    const wet = ctx.createGain(); wet.gain.value = 0.42;
+    this.delayIn.connect(fb); fb.connect(this.delayIn);
+    this.delayIn.connect(wet); wet.connect(out);
+  }
+  get sd() { return this._track ? 60 / this._track.bpm / 4 : 0.12; }
+  _noise(t, dur, rate = 1) {
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.noiseBuf; s.loop = true; s.playbackRate.value = rate;
+    s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+    return s;
+  }
+  _send(node, amt) {
+    if (!amt) return;
+    const g = this.ctx.createGain(); g.gain.value = amt;
+    node.connect(g); g.connect(this.delayIn);
+  }
+  kick(t, gain = 0.6, f0 = 150, decay = 0.28) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(44, t + 0.1);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g); g.connect(this.out);
+    o.start(t); o.stop(t + decay + 0.03);
+  }
+  snare(t, gain = 0.2, decay = 0.14, tone = 190) {
+    const c = this.ctx, n = this._noise(t, decay), bp = c.createBiquadFilter(), g = c.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.8;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    n.connect(bp); bp.connect(g); g.connect(this.out);
+    const o = c.createOscillator(), og = c.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(tone, t); o.frequency.exponentialRampToValueAtTime(tone * 0.6, t + decay);
+    og.gain.setValueAtTime(gain * 0.7, t); og.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(og); og.connect(this.out); o.start(t); o.stop(t + decay + 0.03);
+  }
+  clap(t, gain = 0.17) {
+    const c = this.ctx;
+    for (let i = 0; i < 3; i++) {
+      const tt = t + i * 0.011, n = this._noise(tt, 0.11), bp = c.createBiquadFilter(), g = c.createGain();
+      bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 1.4;
+      g.gain.setValueAtTime(gain * (i === 2 ? 1 : 0.6), tt);
+      g.gain.exponentialRampToValueAtTime(0.0001, tt + (i === 2 ? 0.13 : 0.03));
+      n.connect(bp); bp.connect(g); g.connect(this.out);
+    }
+  }
+  rim(t, gain = 0.08) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = 'square'; o.frequency.value = 840;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.06);
+  }
+  hat(t, gain = 0.05, open = false) {
+    const c = this.ctx, dur = open ? 0.2 : 0.035, n = this._noise(t, dur, 1.3), hp = c.createBiquadFilter(), g = c.createGain();
+    hp.type = 'highpass'; hp.frequency.value = 7600;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(hp); hp.connect(g); g.connect(this.out);
+  }
+  bass(t, freq, dur, gain = 0.15, type = 'sawtooth', cutoff = 500, res = 6, detune = 0) {
+    const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o.type = type; o.frequency.value = freq; if (detune) o.detune.value = -detune;
+    o2.type = type; o2.frequency.value = freq; o2.detune.value = detune || 0;
+    f.type = 'lowpass'; f.Q.value = res;
+    f.frequency.setValueAtTime(cutoff * 2.4, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(80, cutoff * 0.6), t + Math.min(0.25, dur));
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+    g.gain.setValueAtTime(gain, t + Math.max(0.01, dur * 0.6));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); if (detune) o2.connect(f);
+    f.connect(g); g.connect(this.out);
+    o.start(t); o.stop(t + dur + 0.03); if (detune) { o2.start(t); o2.stop(t + dur + 0.03); }
+  }
+  sub(t, freq, dur, gain = 0.28) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.012);
+    g.gain.setValueAtTime(gain, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.out);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  eight08(t, freq, dur, gain = 0.3, slideTo = null) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain(), sh = c.createWaveShaper();
+    const curve2 = new Float32Array(65);
+    for (let i = 0; i < 65; i++) { const x = (i / 64) * 2 - 1; curve2[i] = Math.tanh(x * 2.2); }
+    sh.curve = curve2;
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq * 2.6, t);
+    o.frequency.exponentialRampToValueAtTime(freq, t + 0.05);
+    if (slideTo) {
+      o.frequency.setValueAtTime(freq, t + dur * 0.55);
+      o.frequency.exponentialRampToValueAtTime(slideTo, t + dur * 0.92);
+    }
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.setValueAtTime(gain, t + dur * 0.62);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(sh); sh.connect(g); g.connect(this.out);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  pluck(t, freq, dur, gain = 0.04, type = 'square', cutoff = 2600, q = 6, send = 0, detune = 0) {
+    const c = this.ctx, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    f.type = 'lowpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(cutoff, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(150, cutoff * 0.25), t + Math.min(0.22, dur));
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); f.connect(g); g.connect(this.out);
+    this._send(g, send);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  lead(t, freq, dur, gain = 0.08, cutoff = 2800, send = 0.3, type = 'sawtooth', vib = 0, vibRate = 5.2, detune = 7) {
+    const c = this.ctx, f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.Q.value = 1.2; f.frequency.value = cutoff;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.015);
+    g.gain.setValueAtTime(gain, t + Math.max(0.03, dur * 0.7));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+    f.connect(g); g.connect(this.out); this._send(g, send);
+    let lfoGain = null;
+    if (vib) {
+      const lfo = c.createOscillator(); lfoGain = c.createGain(); lfoGain.gain.value = vib;
+      lfo.frequency.value = vibRate; lfo.connect(lfoGain);
+      lfo.start(t); lfo.stop(t + dur + 0.1);
+    }
+    for (const dt of [-detune, detune]) {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = freq; o.detune.value = dt;
+      if (lfoGain) lfoGain.connect(o.detune);
+      o.connect(f); o.start(t); o.stop(t + dur + 0.12);
+    }
+  }
+  pad(t, notes, dur, gain = 0.05, cutoff = 1000, attack = 0.4, type = 'sawtooth', detune = 9, voices = 2) {
+    const c = this.ctx, f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.Q.value = 0.8; f.frequency.value = cutoff;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + attack);
+    g.gain.setValueAtTime(gain, t + Math.max(attack + 0.02, dur * 0.75));
+    g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.35);
+    f.connect(g); g.connect(this.out);
+    for (const n of notes) {
+      for (let v = 0; v < voices; v++) {
+        const o = c.createOscillator(); o.type = type;
+        o.frequency.value = hz(n); o.detune.value = (v === 0 ? -detune : detune) * (1 + Math.random() * 0.3);
+        o.connect(f); o.start(t); o.stop(t + dur + 0.4);
+      }
+    }
+  }
+  brass(t, notes, dur, gain = 0.08) {
+    const c = this.ctx, f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.05);
+    f.frequency.exponentialRampToValueAtTime(900, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    f.connect(g); g.connect(this.out);
+    for (const n of notes) for (const dt of [-8, 8]) {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = dt;
+      o.connect(f); o.start(t); o.stop(t + dur + 0.05);
+    }
+  }
+  bell(t, freq, dur, gain = 0.08, send = 0.35) {
+    const c = this.ctx, g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(this.out); this._send(g, send);
+    const o = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    o2.type = 'sine'; o2.frequency.value = freq * 2.76; g2.gain.value = 0.28;
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    o.start(t); o.stop(t + dur + 0.05); o2.start(t); o2.stop(t + dur + 0.05);
+  }
+  start(name) {
+    if (!TRACKS[name]) return;
+    this.stop();
+    this.trackName = name;
+    this._track = TRACKS[name];
+    this._step = 0;
+    this._nextTime = this.ctx.currentTime + 0.08;
+    this._timer = setInterval(() => this._schedule(), 25);
+    this._schedule();
+  }
+  stop() {
+    if (this._timer) clearInterval(this._timer);
+    this._timer = null;
+    this.trackName = null;
+    this._track = null;
+  }
+  _schedule() {
+    if (!this.ctx || !this._track) return;
+    const sd = this.sd;
+    while (this._nextTime < this.ctx.currentTime + 0.14) {
+      const step = this._step;
+      try {
+        this._track.step(step % 16, Math.floor(step / 16), step, Math.max(this._nextTime, this.ctx.currentTime + 0.005), this);
+      } catch (e) {
+        if (!this._errLogged) { this._errLogged = true; }
+      }
+      this._step++;
+      this._nextTime += sd;
+    }
+  }
+}

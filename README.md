@@ -109,6 +109,15 @@ Layered synth per engine type (I4 turbo, I6 turbo, V8, turbo V8, V12, EV): six d
 - Circular minimap with a glowing ring, route line, next gate, rivals, traffic and the player arrow.
 - Floating 3D turn arrow, top wide arrow, brake bloom and exhaust flames kept.
 
+## Sound (phase 6)
+* **Per-car engine voices (Q10)**: every car has its own engine model in `src/enginesynth.js`, built from its cylinder count and firing order, not one synth retuned. Civic Type R: high-revving turbo inline-4 with a VTEC-style cam change at 5800 rpm. GR Supra: smooth twin-scroll inline-6 with a strong turbo whistle. Mustang GT: deep cross-plane V8 rumble with idle chop. M3: raspy twin-turbo inline-6 with a hard top end. DBS: creamy naturally aspirated V12. Aventador SVJ: screaming V12 with heavy overrun crackle and a high limiter. F8: flat-plane V8 snarl with turbo whoosh. Rivian and Tesla: electric motor whine and inverter hum that rise with speed; no shifts, no limiter; tyre and wind noise are the main sound.
+* **Layers on every car**: engine core (idle / mid / high waves crossfaded by rpm and load), exhaust timbre, induction / turbo spool and blow-off, gear-shift clunk and torque cut, overrun crackle and pops, rev limiter, tyre squeal, wind and road noise. Nitrous: hiss on press, strong whoosh while boosting, richer exhaust, flame pop on release.
+* **Garage rev test**: the Tuner Lab shows a REV TEST bar. Pick any car with ‹ ›, hold REV, or press AUTO REV to hear every car from idle to the limiter and back down, one after the other, side by side.
+* **Recorded pack when present**: `public/sounds/engine/`, `public/sounds/fx/`, `public/music/` (CC0 / CC-BY, credits in `public/sounds/CREDITS.md` and `public/music/CREDITS.md`). The files are optional: when one is missing that sound uses the original synth voice, so the game runs from `file://` with no console errors before the pack arrives. `npm run build` detects the pack; `index.html?audio=1` or **SOUND → SCAN AUDIO PACK** rescans without a rebuild; `index.html?synth` forces the synth.
+* **Radio**: built-in recorded tracks (drum & bass, synthwave, dark electro, hip hop), the five original synth tracks, and your own files. Track name on screen, previous / next on the audio bar and on the in-race radio pill. Drop your own MP3/OGG/WAV files in `music/` (gitignored) and load them once per session with **SOUND → ADD FOLDER / ADD FILES** or drag and drop.
+* **Sound panel**: MASTER, MUSIC, ENGINE, EFFECTS sliders and MUTE, saved in `localStorage` (`sfu-sound-v1`). City ambience in menus and races, garage hum in the garage.
+* Full details: [`SOUNDS.md`](SOUNDS.md).
+
 ## Controls
 
 | Key | Action |
@@ -120,6 +129,7 @@ Layered synth per engine type (I4 turbo, I6 turbo, V8, turbo V8, V12, EV): six d
 | R | Reset to the road |
 | Esc | Pause |
 | M | Music on / off |
+| ⏮ ⏭ (audio bar / race pill) | Previous / next radio track |
 
 On a phone, use the on-screen pads.
 
@@ -154,7 +164,6 @@ All captured from `index.html` opened from disk (`file://`) by `scripts/make-sho
 - GitHub Actions runs the build and the screenshot script on every push to `main`, then commits the bundles and screenshots. Open `index.html?hq` to force full quality.
 - Debug hooks: `window.__sfu` exposes `startById(kind, id)`, `skipCountdown()`, `warpToNextCp()`, `placeOnRoute(ahead, speed)`, `pickFirst()`, `sim(seconds, input)`, `grant(n)`, `race`, `world`.
 - Performance was checked under software WebGL only (Playwright Chromium). Real-GPU frame rate on your own machine has not been measured.
-- No git credentials in the sandbox? `scripts/push-via-github-api.mjs` uploads files to a branch with the GitHub REST API instead of `git push`. Set `GITHUB_TOKEN` to a token with contents write access, then run `node scripts/push-via-github-api.mjs --branch <name> --base main --message "assets/sounds: add {name}" <files or folders>`. It uploads one file per commit, smallest first, reports HTTP 413 files and continues, and never commits to `main`. Use `--dry-run` to list the files first. See the header of the script for all options.
 
 ## Not done yet / known limits
 

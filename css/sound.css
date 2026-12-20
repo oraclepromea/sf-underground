@@ -1,0 +1,88 @@
+/* PHASE 6 (SOUND) - sound settings panel, radio controls, local music loader, in-race radio pill. */
+/* ---------------------------------------------------------------- in-race radio pill */
+#radio-hud { position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 8px;
+  padding: 5px 8px 5px 10px; max-width: 82vw; border-radius: 999px; background: rgba(6, 10, 20, 0.78); border: 1px solid rgba(25, 227, 255, 0.4);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 18px rgba(25, 227, 255, 0.14); backdrop-filter: blur(5px); font-family: "Arial Black", Impact, sans-serif; }
+#radio-hud button { cursor: pointer; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(25, 227, 255, 0.45); background: rgba(25, 227, 255, 0.12);
+  color: #9ff6ff; font-size: 12px; line-height: 1; display: grid; place-items: center; padding: 0; }
+#radio-hud button:hover { background: rgba(25, 227, 255, 0.3); color: #fff; }
+#radio-hud .rh-tag { font-size: 9px; letter-spacing: 2px; color: #ff5fe0; }
+#radio-hud-title { font-size: 11.5px; letter-spacing: 1.2px; color: #eaf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+#radio-hud.off #radio-hud-title { color: #8b98b0; text-decoration: line-through; }
+#radio-hud.off .rh-tag { color: #8b98b0; }
+@media (max-width: 860px), (pointer: coarse) {
+  #radio-hud { bottom: auto; top: 8px; padding: 3px 6px; gap: 5px; }
+  #radio-hud .rh-tag { display: none; }
+  #radio-hud-title { font-size: 10px; max-width: 44vw; }
+  #radio-hud button { width: 26px; height: 26px; }
+}
+
+/* ---------------------------------------------------------------- audio bar extras */
+.a-chip.a-ic { padding: 8px 10px; font-size: 11px; line-height: 1; }
+#btn-sound { color: #ff8bea; border-color: rgba(255, 43, 214, 0.4); }
+#btn-sound:hover { background: rgba(255, 43, 214, 0.2); color: #fff; }
+#music-name { color: #eaf6ff; }
+
+/* ---------------------------------------------------------------- sound panel */
+#sound-panel { position: absolute; right: clamp(10px, 2vw, 22px); top: 64px; z-index: 32; width: min(92vw, 340px); max-height: calc(100vh - 90px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; color: #dbe9fb; font: 600 12px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: linear-gradient(170deg, rgba(16, 22, 40, 0.97), rgba(7, 10, 19, 0.97)); border: 1px solid rgba(25, 227, 255, 0.35); border-radius: 6px 20px 6px 20px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(25, 227, 255, 0.1); }
+#sound-panel.drop { border-color: #ff2bd6; box-shadow: 0 0 40px rgba(255, 43, 214, 0.4); }
+#sound-panel::-webkit-scrollbar { width: 6px; }
+#sound-panel::-webkit-scrollbar-thumb { background: rgba(25, 227, 255, 0.32); border-radius: 6px; }
+.sp-head { display: flex; align-items: center; gap: 8px; }
+.sp-head b { flex: 1; font: italic 900 18px "Arial Black", Impact, sans-serif; letter-spacing: 1px; color: #fff; text-shadow: 0 0 14px rgba(25, 227, 255, 0.55); }
+.sp-mini { cursor: pointer; padding: 5px 9px; font: 800 9.5px "Arial Black", Impact, sans-serif; letter-spacing: 1.1px; color: #9ff6ff; background: rgba(8, 12, 24, 0.7);
+  border: 1px solid rgba(25, 227, 255, 0.4); border-radius: 999px; }
+.sp-mini:hover { background: rgba(25, 227, 255, 0.2); color: #fff; }
+.sp-mini.on { color: #ffd23c; border-color: rgba(255, 210, 60, 0.55); }
+#btn-mute.on { color: #ff7b8e; border-color: rgba(255, 70, 100, 0.6); }
+.sp-sliders { display: flex; flex-direction: column; gap: 7px; }
+.sp-sliders label { display: grid; grid-template-columns: 62px 1fr 40px; align-items: center; gap: 8px; font: 800 10px "Arial Black", Impact, sans-serif; letter-spacing: 1.2px; color: #8fb4d8; }
+.sp-sliders label b { text-align: right; font: 800 10.5px "Arial Black", Impact, sans-serif; color: #eaf6ff; letter-spacing: 0.4px; }
+.sp-sliders input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 5px; border-radius: 4px; outline: none; cursor: pointer;
+  background: linear-gradient(90deg, #19e3ff, #ff2bd6); }
+.sp-sliders input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 2px solid #19e3ff; box-shadow: 0 0 10px rgba(25, 227, 255, 0.8); }
+.sp-sliders input[type="range"]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 2px solid #19e3ff; box-shadow: 0 0 10px rgba(25, 227, 255, 0.8); }
+.sp-now { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: rgba(25, 227, 255, 0.07); border: 1px solid rgba(25, 227, 255, 0.22); border-radius: 8px; }
+.sp-now .rh-tag { font: 800 9px "Arial Black", Impact, sans-serif; letter-spacing: 2px; color: #ff5fe0; }
+.sp-now b { font: 800 13px "Arial Black", Impact, sans-serif; letter-spacing: 0.8px; color: #fff; }
+.sp-now small { font-size: 10px; letter-spacing: 0.6px; color: #8fb4d8; text-transform: uppercase; }
+.sp-radio { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sp-hint { font-size: 10px; letter-spacing: 0.6px; color: #7f93b0; text-transform: uppercase; }
+#radio-list { display: flex; flex-direction: column; gap: 3px; max-height: 190px; overflow-y: auto; padding-right: 2px; }
+.radio-row { cursor: pointer; display: flex; align-items: center; gap: 7px; width: 100%; text-align: left; padding: 6px 8px; background: rgba(120, 170, 255, 0.06); border: 1px solid transparent; border-radius: 7px; color: #cfe0f4; }
+.radio-row:hover { background: rgba(25, 227, 255, 0.14); color: #fff; }
+.radio-row.on { border-color: rgba(25, 227, 255, 0.6); background: rgba(25, 227, 255, 0.16); }
+.radio-row .badge { flex: 0 0 auto; padding: 2px 5px; font: 800 8px "Arial Black", Impact, sans-serif; letter-spacing: 1px; border-radius: 4px; color: #0a1018; background: #9ff6ff; }
+.radio-row .badge.synth { background: #c9a6ff; }
+.radio-row .badge.local { background: #ffd23c; }
+.radio-row .rt { flex: 1; font: 800 11px "Arial Black", Impact, sans-serif; letter-spacing: 0.6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-row .rg { flex: 0 0 auto; font-size: 9px; letter-spacing: 0.8px; color: #7f93b0; text-transform: uppercase; }
+.radio-empty { padding: 8px; font-size: 10px; color: #7f93b0; }
+.sp-local { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid rgba(25, 227, 255, 0.18); }
+.sp-sub { font: 800 9.5px "Arial Black", Impact, sans-serif; letter-spacing: 1.6px; color: #ff8bea; }
+.sp-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-status { padding: 6px 8px; font: 800 9px "Arial Black", Impact, sans-serif; letter-spacing: 1px; color: #ffd23c; background: rgba(255, 210, 60, 0.08); border-radius: 6px; }
+@media (max-width: 860px), (pointer: coarse) {
+  #sound-panel { top: auto; bottom: 52px; right: 10px; max-height: 62vh; }
+}
+
+/* ---------------------------------------------------------------- garage rev test (Q10) */
+#revtest { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 7px; max-width: 94vw;
+  padding: 7px 10px; border-radius: 999px; background: rgba(6, 10, 20, 0.86); border: 1px solid rgba(25, 227, 255, 0.42);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(25, 227, 255, 0.15); backdrop-filter: blur(6px); font-family: "Arial Black", Impact, sans-serif; }
+#revtest .rv-tag { font-size: 9px; letter-spacing: 2px; color: #ff5fe0; }
+#revtest b { font-size: 12px; letter-spacing: 1px; color: #fff; white-space: nowrap; }
+#revtest .rv-type { font-size: 9px; letter-spacing: 1.2px; color: #8fb4d8; white-space: nowrap; }
+#revtest .rv-btn { cursor: pointer; flex: 0 0 auto; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 999px; border: 1px solid rgba(25, 227, 255, 0.45); background: rgba(25, 227, 255, 0.12);
+  color: #9ff6ff; font: 800 11px "Arial Black", Impact, sans-serif; letter-spacing: 1px; }
+#revtest .rv-btn:hover { background: rgba(25, 227, 255, 0.3); color: #fff; }
+#revtest .rv-go { color: #0a1018; background: linear-gradient(90deg, #19e3ff, #7fe9ff); border-color: transparent; }
+#revtest .rv-go.on, #revtest .rv-go:active { background: linear-gradient(90deg, #ff2bd6, #ff8bea); color: #fff; }
+@media (max-width: 860px), (pointer: coarse) {
+  #revtest { flex-wrap: wrap; justify-content: center; border-radius: 14px; bottom: 8px; padding: 6px 8px; gap: 5px; }
+  #revtest .rv-type { display: none; }
+  #revtest b { font-size: 10.5px; }
+}
