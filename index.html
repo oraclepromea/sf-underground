@@ -47,7 +47,7 @@
       <div id="nitro"><span>NITRO</span><div class="bar"><i id="nitro-fill"></i></div></div>
     </div>
     <div id="hud-bl">
-      <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>R</b> RESET · <b>ESC</b> PAUSE</div>
+      <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>C</b> CAMERA VIEW · <b>ARROWS</b> ORBIT/PITCH · <b>X</b> RESET CAM · <b>R</b> RESET CAR · <b>ESC</b> PAUSE</div>
       <div id="touch">
         <div class="tpad steer">
           <button data-act="left" aria-label="Steer left">◀</button>
@@ -171,6 +171,11 @@
       <button id="pause-resume" class="btn btn-main">RESUME</button>
       <button id="pause-restart" class="btn">RESTART</button>
       <button id="pause-quit" class="btn">QUIT TO HUB</button>
+      <!-- CAMERA HOTKEYS: view keys in the pause screen -->
+      <div class="steer-row cam-row" role="group" aria-label="Camera hotkeys">
+        <label>CAMERA</label>
+        <b>C</b> VIEW · <b>←→</b> ORBIT · <b>↑↓</b> PITCH · <b>X</b> RESET
+      </div>
       <div class="toggle-row">
         <button id="pause-music" class="btn btn-sm">MUSIC: ON</button>
         <button id="pause-sfx" class="btn btn-sm">SFX: ON</button>
