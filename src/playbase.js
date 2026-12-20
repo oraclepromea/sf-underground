@@ -6,7 +6,7 @@ import { funCrash } from './fun.js';
 import { buildCar, disposeCar } from './car.js';
 import { terrainHeight, surfaceHeight } from './world.js';
 
-export const player = { x: 1273, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, yawRate: 0, charge: 1, nitro: 1, kmh: 0, rpm: 0, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1, lastGood: { x: 1273, z: -600, yaw: Math.PI } };
+export const player = { x: 10, z: 7, yaw: 1.72, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, yawRate: 0, charge: 1, nitro: 1, kmh: 0, rpm: 0, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1, lastGood: { x: 10, z: 7, yaw: 1.72 } };
 let shake = 0, crashSfxCooldown = 0, playerVisSignature = '';
 export let sparks = null;
 

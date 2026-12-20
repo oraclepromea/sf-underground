@@ -1101,7 +1101,7 @@ export function buildWorld(renderer, opts = {}) {
   try { buildBackdrop(scene, terrainHeight); } catch (e) { console.warn('backdrop:', e); }
   try { buildStreetTrees(scene, terrainHeight, rng); } catch (e) { console.warn('street trees:', e); }
   // HERO CORE compact district: new varied street-wall geometry from src/district.js
-  try { buildDistrict(scene, terrainHeight, 90909); } catch (e) { console.warn('district:', e); }
+  try { buildDistrict(scene, terrainHeight, 90909, { onStreet, addBox }); } catch (e) { console.warn('district:', e); }
 
   return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count };
 }
