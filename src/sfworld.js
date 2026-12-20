@@ -11,6 +11,7 @@ import { buildFacadeMaterials } from './facades.js';
 import { buildWet } from './wet.js';
 import { buildRoofs } from './roofs.js';
 import { buildLandmarks5 } from './landmarks5.js';
+import { inCore, buildBackdrop, buildStreetTrees } from './herocore.js';
 const PHASE5_SUBDIV = (pts, maxLen) => { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxLen)); for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return out; };
 
 // ---------------------------------------------------------------- projection helpers
@@ -670,7 +671,7 @@ export function buildWorld(renderer, opts = {}) {
         while (s < len) {
           const t = s / len, x = a[0] + dx * t, z = a[1] + dz * t, nx = -dz / len, nz = dx / len, o = (hw + 0.9) * side;
           const lx = x + nx * o, lz = z + nz * o;
-          if (terrainHeight(lx, lz) > 0.5 && landFactor(lx, lz) > 0.65) lampSpots.push([lx, lz, -side * nx, -side * nz]);
+          if (inCore(lx, lz) && terrainHeight(lx, lz) > 0.5 && landFactor(lx, lz) > 0.65) lampSpots.push([lx, lz, -side * nx, -side * nz]);
           side = -side; s += 62;
         }
         acc = s - len;
@@ -719,8 +720,8 @@ export function buildWorld(renderer, opts = {}) {
     [37.8005, -122.4105, 330, 'apart', 9, 16, 'apart'],          // North Beach: Italianate apartments with awnings
     [37.7780, -122.4000, 520, 'warehouse', 12, 26, 'warehouse'], // SoMa: brick warehouses, tall multi-pane windows
     [37.7590, -122.4190, 760, 'brownstone', 7, 11, 'brownstone'], // Mission: brownstone rows
-    [37.7650, -122.4360, 520, 'victorian', 8, 12, 'victorian'],  // Castro / Haight: Victorian bay windows
-    [37.8020, -122.4400, 560, 'victorian', 9, 15, 'victorian'],  // Marina / Pacific Heights: painted-lady rows
+    [37.7650, -122.4360, 520, 'victorian', 8, 24, 'victorian'],  // Castro / Haight: Victorian bay windows
+    [37.8020, -122.4400, 560, 'victorian', 9, 32, 'victorian'],  // Marina / Pacific Heights: painted-lady rows
   ].map(([lat, lon, r, kind, hMin, hMax, bucket]) => { const [x, z] = LL(lat, lon); return { x, z, r, kind, hMin, hMax, bucket }; });
   const districtAt = (x, z) => {
     if (x < -3200) return { kind: 'victorian', hMin: 7, hMax: 9.5, bucket: 'victorian' }; // PHASE5 Sunset / Richmond row houses
@@ -764,10 +765,12 @@ export function buildWorld(renderer, opts = {}) {
       for (const side of [-1, 1]) {
         let s = rnd() * 6;
         while (s < len - 4) {
-          const bw = 9 + rnd() * 11, bd = 11 + rnd() * 7;
-          const t = (s + bw / 2) / len; s += bw + 1.5 + rnd() * 3;
+          const bw = 7 + rnd() * 16 + (rnd() < 0.5 ? 0 : 1), bd = 9 + rnd() * 12 + (rnd() < 0.5 ? 0 : 1);
+          const t = (s + bw / 2) / len; s += bw + 6 + rnd() * 4;
           if (t > 1) break;
           const cx = a[0] + dx * t + nx * side * (hw + WALK_W + bd / 2 + 2.6), cz = a[1] + dz * t + nz * side * (hw + WALK_W + bd / 2 + 2.6);
+          if (!inCore(cx, cz)) continue; // HERO CORE: buildings only inside the 3 km x 3 km core
+          if (Math.hypot(cx, cz) > 1350) continue; // HERO CORE: denser core, fade to backdrop beyond
           if (cx < TB.x0 + 220 || cx > TB.x1 - 220 || cz < TB.z0 + 220 || cz > TB.z1 - 220) continue;
           if (terrainHeight(cx, cz) < 0.6 || landFactor(cx, cz) < 0.6 || nearReserved(cx, cz)) continue;
           const axC = ux, azC = uz, bxC = nx * side, bzC = nz * side;
@@ -787,9 +790,10 @@ export function buildWorld(renderer, opts = {}) {
           else if (dd < 1050) { hMin = 14 + rnd() * 10; hMax = 26 + rnd() * 26; kind = rnd() < 0.5 ? 'concrete' : 'brick'; }
           else if (dd < 1900) { hMin = 9 + rnd() * 5; hMax = 16 + rnd() * 10; kind = kinds[(rnd() * kinds.length) | 0]; }
           else { hMin = 7 + rnd() * 3; hMax = 11 + rnd() * 6; kind = rnd() < 0.6 ? 'stucco' : 'brick'; }
-          let h = hMin + rnd() * (hMax - hMin);
+          let h = hMin + rnd() * (hMax - hMin) + (rnd() < 0.5 ? 0 : 1);
           if (h > 30 && !dist) kind = rnd() < 0.74 ? 'tower' : (rnd() < 0.5 ? 'concrete' : 'brick');
-          const bucket = dist ? dist.bucket : kind;
+          if (dist && rnd() < 0.75) kind = kinds[(rnd() * kinds.length) | 0];
+          const bucket = (dist && city[kind]) ? kind : (dist ? dist.bucket : kind);
           if (kind === 'tower' && bucket === 'tower' && rnd() < 0.35) kind = 'tower2';
           if (kind === 'tower' && bucket === 'tower') kind = rnd() < 0.42 ? 'glass' : (rnd() < 0.5 ? 'glasswarm' : 'deco'); // PHASE5 varied towers
           const ax = ux, az = uz, bx = nx * side, bz = nz * side, hw2 = bw / 2, hd2 = bd / 2;
@@ -880,6 +884,7 @@ export function buildWorld(renderer, opts = {}) {
       const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 12) continue;
       const t = rnd(), x = a[0] + dx * t, z = a[1] + dz * t, nx = -dz / len, nz = dx / len, side = rnd() < 0.5 ? 1 : -1;
       const off = side * (hw + 0.9 + rnd() * 1.8), px = x + nx * off, pz = z + nz * off;
+      if (!inCore(px, pz)) continue; // HERO CORE
       if (terrainHeight(px, pz) < 0.6 || landFactor(px, pz) < 0.65) continue;
       const r = rnd();
       if (r < 0.09) hyd.push([px, pz]);
@@ -928,6 +933,10 @@ export function buildWorld(renderer, opts = {}) {
   const wet = buildWet({ wayList, ROAD_W, terrainHeight, rnd });
   scene.add(wet.mesh);
   scene.add(buildRoofs({ buildingBoxes, rnd }));
+
+  // ---- HERO CORE: distant skyline backdrop + street trees (core only)
+  buildBackdrop(scene, terrainHeight);
+  buildStreetTrees(scene, THREE, terrainHeight, wayList, ROAD_W, WALK_W_SF, inCore);
 
   // ---- minimap: full-city top-down map drawn once
   const MM = { x0: -9000, x1: 5000, z0: -6600, z1: 6700, size: 1024 };
