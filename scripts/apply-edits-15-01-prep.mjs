@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+const dir = 'scripts/.b64';
+fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(dir + '/prep.01.part', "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");
+const parts = [];
+for (let i = 1; i <= 1; i++) {
+  const p = dir + '/prep.' + String(i).padStart(2, '0') + '.part';
+  if (!fs.existsSync(p)) { console.error('missing part ' + p); process.exit(1); }
+  parts.push(fs.readFileSync(p, 'utf8'));
+}
+fs.mkdirSync('scripts/osm-tools', { recursive: true });
+fs.writeFileSync('scripts/osm-tools/prep.py', zlib.gunzipSync(Buffer.from(parts.join(''), 'base64')));
+for (let i = 1; i <= 1; i++) fs.unlinkSync(dir + '/prep.' + String(i).padStart(2, '0') + '.part');
+console.log('applied scripts/osm-tools/prep.py (4804 bytes)');
