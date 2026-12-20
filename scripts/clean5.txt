@@ -1,0 +1,3 @@
+  for (const w of cur) ways.push(w);
+}
+
