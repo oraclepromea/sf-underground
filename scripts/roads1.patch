@@ -1,0 +1,55 @@
+diff --git a/src/sfworld.js b/src/sfworld.js
+index 560cff7..35fe0d3 100644
+--- a/src/sfworld.js
++++ b/src/sfworld.js
+@@ -1,12 +1,13 @@
+ // SF Underground - real San Francisco world: OSM street ribbons, terrain with real hills, bay and ocean,
+ // landmarks at their real locations, buildings, lamps and street props. Textures are embedded (textures.js).
+ import * as THREE from './three.js';
+-import { SF_WAYS, SF_NAMES, SF_ORIGIN } from './sfdata.js';
++import { SF_WAYS, SF_NAMES, SF_ORIGIN, SF_ROUTES } from './sfdata.js';
+ import { TEX } from './textures.js';
+ // PHASE5 modules: real DEM heights, marked jumps, air is in air.js; facades, wet puddles, roofs, landmarks, extra roads
+ import { demAt } from './sfdem.js';
+ import { jumpLift, jumps, buildJumpMarkers } from './jumps.js';
+ import { extraWays, EXTRA_LAND5 } from './sfbridge.js';
++import { ROUTE_PTS_FIX } from './routefix.js';
+ import { buildFacadeMaterials } from './facades.js';
+ import { buildWet } from './wet.js';
+ import { buildRoofs } from './roofs.js';
+@@ -112,16 +113,24 @@ function baseHeight(x, z) {
+   // PHASE5: real San Francisco elevation (DEM grid from AWS Terrain Tiles / SRTM / 3DEP): Nob Hill, Russian Hill,
+   // Telegraph Hill, Twin Peaks, Mount Sutro, Potrero, Pacific Heights, Lombard... real grades where SF has them.
+   let h = demAt(x, z) + 0.4;
+-  const land = inRoadMask(x, z) ? 1 : landFactor(x, z);
++  const inRoad = inRoadMask(x, z);
++  const land = inRoad ? 1 : landFactor(x, z);
+   let y = -4.5 + (h + 4.5) * land;
++  if (inRoad) y = Math.max(y, 0.6); // road corridors always sit above the water plane
+   const dg = segDist(x, z, GG_A, GG_B);
+   if (dg[0] < 110) y = Math.max(y, 9 * (1 - smooth(55, 100, dg[0])) - 1);
+   const db = segDist(x, z, BB_A, BB_B);
+   if (db[0] < 90) y = Math.max(y, 11 * (1 - smooth(45, 85, db[0])) - 1);
+   for (const [a, b] of bridgeSegs()) {
+-    if (x < Math.min(a[0], b[0]) - 50 || x > Math.max(a[0], b[0]) + 50 || z < Math.min(a[1], b[1]) - 50 || z > Math.max(a[1], b[1]) + 50) continue;
++    if (x < Math.min(a[0], b[0]) - 260 || x > Math.max(a[0], b[0]) + 260 || z < Math.min(a[1], b[1]) - 260 || z > Math.max(a[1], b[1]) + 260) continue;
+     const d = segDist(x, z, a, b)[0];
+-    if (d < 46) y = Math.max(y, 9.0 - 14 * smooth(22, 46, d));
++    if (d >= 260) continue;
++    if (y > 9.0) {
++      // gentle approach ramp: blend high land down to the deck over 260 m instead of a cliff at the abutment
++      y = 9.0 + (y - 9.0) * smooth(18, 260, d);
++    } else {
++      y = Math.max(y, 9.0 - 14 * smooth(22, 46, d));
++    }
+   }
+   return y;
+ }
+@@ -213,6 +222,7 @@ export function sfWays() {
+   dedupeWays(_ways);
+   healWays(_ways);
+   dedupeWays(_ways);
++  cleanWays(_ways);
+   return _ways;
+ }
+ // Remove duplicate / retraced road ways: OSM extracts and healed connectors can lay a second ribbon on top of an
