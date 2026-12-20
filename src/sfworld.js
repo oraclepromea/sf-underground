@@ -1,12 +1,13 @@
 // SF Underground - real San Francisco world: OSM street ribbons, terrain with real hills, bay and ocean,
 // landmarks at their real locations, buildings, lamps and street props. Textures are embedded (textures.js).
 import * as THREE from './three.js';
-import { SF_WAYS, SF_NAMES, SF_ORIGIN } from './sfdata.js';
+import { SF_WAYS, SF_NAMES, SF_ORIGIN, SF_ROUTES } from './sfdata.js';
 import { TEX } from './textures.js';
 // PHASE5 modules: real DEM heights, marked jumps, air is in air.js; facades, wet puddles, roofs, landmarks, extra roads
 import { demAt } from './sfdem.js';
 import { jumpLift, jumps, buildJumpMarkers } from './jumps.js';
 import { extraWays, EXTRA_LAND5 } from './sfbridge.js';
+import { ROUTE_PTS_FIX } from './routefix.js';
 import { buildFacadeMaterials } from './facades.js';
 import { buildWet } from './wet.js';
 import { buildRoofs } from './roofs.js';
@@ -112,16 +113,24 @@ function baseHeight(x, z) {
   // PHASE5: real San Francisco elevation (DEM grid from AWS Terrain Tiles / SRTM / 3DEP): Nob Hill, Russian Hill,
   // Telegraph Hill, Twin Peaks, Mount Sutro, Potrero, Pacific Heights, Lombard... real grades where SF has them.
   let h = demAt(x, z) + 0.4;
-  const land = inRoadMask(x, z) ? 1 : landFactor(x, z);
+  const inRoad = inRoadMask(x, z);
+  const land = inRoad ? 1 : landFactor(x, z);
   let y = -4.5 + (h + 4.5) * land;
+  if (inRoad) y = Math.max(y, 0.6); // road corridors always sit above the water plane
   const dg = segDist(x, z, GG_A, GG_B);
   if (dg[0] < 110) y = Math.max(y, 9 * (1 - smooth(55, 100, dg[0])) - 1);
   const db = segDist(x, z, BB_A, BB_B);
   if (db[0] < 90) y = Math.max(y, 11 * (1 - smooth(45, 85, db[0])) - 1);
   for (const [a, b] of bridgeSegs()) {
-    if (x < Math.min(a[0], b[0]) - 50 || x > Math.max(a[0], b[0]) + 50 || z < Math.min(a[1], b[1]) - 50 || z > Math.max(a[1], b[1]) + 50) continue;
+    if (x < Math.min(a[0], b[0]) - 260 || x > Math.max(a[0], b[0]) + 260 || z < Math.min(a[1], b[1]) - 260 || z > Math.max(a[1], b[1]) + 260) continue;
     const d = segDist(x, z, a, b)[0];
-    if (d < 46) y = Math.max(y, 9.0 - 14 * smooth(22, 46, d));
+    if (d >= 260) continue;
+    if (y > 9.0) {
+      // gentle approach ramp: blend high land down to the deck over 260 m instead of a cliff at the abutment
+      y = 9.0 + (y - 9.0) * smooth(18, 260, d);
+    } else {
+      y = Math.max(y, 9.0 - 14 * smooth(22, 46, d));
+    }
   }
   return y;
 }
@@ -213,6 +222,7 @@ export function sfWays() {
   dedupeWays(_ways);
   healWays(_ways);
   dedupeWays(_ways);
+  cleanWays(_ways);
   return _ways;
 }
 // Remove duplicate / retraced road ways: OSM extracts and healed connectors can lay a second ribbon on top of an
@@ -373,6 +383,193 @@ function healWays(ways) {
     used.add(ii);
     ways.push({ cls: a.cls, name: a.name || best.w.name, pts: [a.p.slice(), best.p.slice()], healed: true });
   }
+}
+
+// Final road-network cleanup: snap loose way ends onto the nearest road, drop isolated
+// components, and prune dead-end stubs until every way end meets another way. This keeps the
+// drivable network in one piece and removes the detached grids and fragments left by dedupe.
+function cleanWays(ways) {
+  const SNAP = 60.0, LINK = 7.5, CONNECT = 6.0;
+  const makeIndex = (list = ways) => {
+    const cell = 48, segs = [], grid = new Map();
+    list.forEach((w, wi) => {
+      for (let k = 0; k < w.pts.length - 1; k++) {
+        const a = w.pts[k], b = w.pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.05) continue;
+        const i = segs.length; segs.push({ wi, ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len });
+        const pad = SNAP, x0 = Math.floor((Math.min(a[0], b[0]) - pad) / cell), x1 = Math.floor((Math.max(a[0], b[0]) + pad) / cell), z0 = Math.floor((Math.min(a[1], b[1]) - pad) / cell), z1 = Math.floor((Math.max(a[1], b[1]) + pad) / cell);
+        for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const key = ii * 100003 + jj; let arr = grid.get(key); if (!arr) grid.set(key, arr = []); arr.push(i); }
+      }
+    });
+    return { cell, segs, grid };
+  };
+  const nearestOther = (idx, p, wi, radius) => {
+    const { cell, segs, grid } = idx;
+    const ci = Math.floor(p[0] / cell), cj = Math.floor(p[1] / cell), rc = Math.ceil(radius / cell);
+    let best = radius + 1e-6, out = null;
+    for (let ii = ci - rc; ii <= ci + rc; ii++) for (let jj = cj - rc; jj <= cj + rc; jj++) {
+      const arr = grid.get(ii * 100003 + jj); if (!arr) continue;
+      for (const si of arr) {
+        const s = segs[si]; if (s.wi === wi) continue;
+        let t = (p[0] - s.ax) * s.ux + (p[1] - s.az) * s.uz; t = Math.max(0, Math.min(s.len, t));
+        const qx = s.ax + s.ux * t, qz = s.az + s.uz * t, d = Math.hypot(p[0] - qx, p[1] - qz);
+        if (d < best) { best = d; out = { d, qx, qz }; }
+      }
+    }
+    return out;
+  };
+  const segDist = (a, b) => {
+    const cross = (ax, az, bx, bz) => ax * bz - az * bx;
+    const d = (px, pz, s) => { const t = Math.max(0, Math.min(s.len, (px - s.ax) * s.ux + (pz - s.az) * s.uz)); return Math.hypot(px - (s.ax + s.ux * t), pz - (s.az + s.uz * t)); };
+    const r1x = b.ax - a.ax, r1z = b.az - a.az, den = cross(a.ux, a.uz, b.ux, b.uz);
+    if (Math.abs(den) > 1e-9) { const t = cross(r1x, r1z, b.ux, b.uz) / den, u = cross(r1x, r1z, a.ux, a.uz) / den; if (t >= 0 && t <= a.len && u >= 0 && u <= b.len) return 0; }
+    return Math.min(d(a.ax, a.az, b), d(a.ax + a.ux * a.len, a.az + a.uz * a.len, b), d(b.ax, b.az, a), d(b.ax + b.ux * b.len, b.az + b.uz * b.len, a));
+  };
+  const compsAndFilter = (cur) => {
+    const idx = makeIndex(cur);
+    const parent = new Int32Array(cur.length).map((_, i) => i);
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+    const cell = 64, grid = new Map();
+    idx.segs.forEach((s, i) => {
+      const bx = s.ax + s.ux * s.len, bz = s.az + s.uz * s.len;
+      const x0 = Math.floor((Math.min(s.ax, bx) - CONNECT) / cell), x1 = Math.floor((Math.max(s.ax, bx) + CONNECT) / cell), z0 = Math.floor((Math.min(s.az, bz) - CONNECT) / cell), z1 = Math.floor((Math.max(s.az, bz) + CONNECT) / cell);
+      for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const key = ii * 100003 + jj; let arr = grid.get(key); if (!arr) grid.set(key, arr = []); arr.push(i); }
+    });
+    for (const arr of grid.values()) {
+      for (let x = 0; x < arr.length; x++) for (let y = x + 1; y < arr.length; y++) {
+        const A = idx.segs[arr[x]], B = idx.segs[arr[y]]; if (A.wi === B.wi) continue;
+        if (find(A.wi) === find(B.wi)) continue;
+        const ax = A.ax + A.ux * A.len, az = A.az + A.uz * A.len, bx = B.ax + B.ux * B.len, bz = B.az + B.uz * B.len;
+        if (Math.min(A.ax, ax) - CONNECT > Math.max(B.ax, bx) || Math.min(B.ax, bx) - CONNECT > Math.max(A.ax, ax) || Math.min(A.az, az) - CONNECT > Math.max(B.az, bz) || Math.min(B.az, bz) - CONNECT > Math.max(A.az, az)) continue;
+        if (segDist({ ax: A.ax, az: A.az, ux: A.ux, uz: A.uz, len: A.len }, { ax: B.ax, az: B.az, ux: B.ux, uz: B.uz, len: B.len }) <= CONNECT) union(A.wi, B.wi);
+      }
+    }
+    const compSize = new Map();
+    for (let i = 0; i < cur.length; i++) { const r = find(i); compSize.set(r, (compSize.get(r) || 0) + 1); }
+    let mainRoot = -1, mainSize = 0; for (const [r, n] of compSize) if (n > mainSize) { mainSize = n; mainRoot = r; }
+    return cur.filter((w, i) => find(i) === mainRoot);
+  };
+  // Race route centreline samples: ways that carry a route get priority when duplicates are resolved.
+  const routeSamples = [];
+  for (const id in SF_ROUTES) {
+    const pts = ROUTE_PTS_FIX[id] || SF_ROUTES[id].pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 6));
+      for (let k = 0; k < n; k++) routeSamples.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]);
+    }
+  }
+  const routeScore = (w) => {
+    const hw = ROAD_W[w.cls] / 2; let score = 0;
+    for (let i = 0; i < w.pts.length - 1; i++) {
+      const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+      for (const p of routeSamples) {
+        let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2; t = Math.max(0, Math.min(1, t));
+        if (Math.hypot(p[0] - (a[0] + dx * t), p[1] - (a[1] + dz * t)) <= hw) score++;
+      }
+    }
+    return score;
+  };
+  const overlapsRoad = (idx, p, q) => {
+    const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.05) return false;
+    const ux = dx / L, uz = dz / L, nx = -uz, nz = ux, cos12 = Math.cos(12 * Math.PI / 180);
+    const { cell, segs, grid } = idx;
+    const pad = 4, x0 = Math.floor((Math.min(p[0], q[0]) - pad) / cell), x1 = Math.floor((Math.max(p[0], q[0]) + pad) / cell), z0 = Math.floor((Math.min(p[1], q[1]) - pad) / cell), z1 = Math.floor((Math.max(p[1], q[1]) + pad) / cell);
+    const seen = new Set();
+    for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) {
+      const arr = grid.get(ii * 100003 + jj); if (!arr) continue;
+      for (const si of arr) {
+        if (seen.has(si)) continue; seen.add(si);
+        const s = segs[si], dot = ux * s.ux + uz * s.uz;
+        if (Math.abs(dot) < cos12 || Math.abs(ux * s.uz - uz * s.ux) > 0.21) continue;
+        const sdx = s.ax - p[0], sdz = s.az - p[1];
+        const lat = Math.abs(sdx * nx + sdz * nz); if (lat > 2.5) continue;
+        let t0 = sdx * ux + sdz * uz, t1 = t0 + dot * s.len; if (t1 < t0) { const tt = t0; t0 = t1; t1 = tt; }
+        const overlap = Math.min(L, t1) - Math.max(0, t0); if (overlap <= 8) continue;
+        const tm = (Math.max(0, t0) + Math.min(L, t1)) / 2, mx = p[0] + ux * tm, mz = p[1] + uz * tm;
+        const u2 = Math.max(0, Math.min(s.len, t0 + overlap / 2));
+        const hd = Math.abs(terrainHeight(mx, mz) - terrainHeight(s.ax + s.ux * u2, s.az + s.uz * u2));
+        if (hd <= 0.5) return true;
+      }
+    }
+    return false;
+  };
+  // Ways that share a same-height parallel strip (the QA overlap rule) -> drop the link or the shorter duplicate.
+  const overlapDrop = (cur) => {
+    const idx = makeIndex(cur);
+    const { cell, segs, grid } = idx, cos12 = Math.cos(12 * Math.PI / 180), cg = new Map();
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i], pad = 3;
+      const x0 = Math.floor((Math.min(s.ax, s.ax + s.ux * s.len) - pad) / cell), x1 = Math.floor((Math.max(s.ax, s.ax + s.ux * s.len) + pad) / cell), z0 = Math.floor((Math.min(s.az, s.az + s.uz * s.len) - pad) / cell), z1 = Math.floor((Math.max(s.az, s.az + s.uz * s.len) + pad) / cell);
+      for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const key = ii * 100003 + jj; let arr = cg.get(key); if (!arr) cg.set(key, arr = []); arr.push(i); }
+    }
+    const lenOf = (w) => { let l = 0; for (let i = 0; i < w.pts.length - 1; i++) l += Math.hypot(w.pts[i + 1][0] - w.pts[i][0], w.pts[i + 1][1] - w.pts[i][1]); return l; };
+    const drop = new Set();
+    for (const arr of cg.values()) {
+      for (let x = 0; x < arr.length; x++) for (let y = x + 1; y < arr.length; y++) {
+        const A = segs[arr[x]], B = segs[arr[y]]; if (A.wi === B.wi) continue;
+        const dot = A.ux * B.ux + A.uz * B.uz; if (Math.abs(dot) < cos12) continue;
+        if (Math.abs(A.ux * B.uz - A.uz * B.ux) > 0.21) continue;
+        const dx = B.ax - A.ax, dz = B.az - A.az, lat = Math.abs(dx * (-A.uz) + dz * A.ux); if (lat > 2.5) continue;
+        let t0 = dx * A.ux + dz * A.uz, t1 = t0 + dot * B.len; if (t1 < t0) { const tt = t0; t0 = t1; t1 = tt; }
+        const overlap = Math.min(A.len, t1) - Math.max(0, t0); if (overlap <= 8) continue;
+        const tm = (Math.max(0, t0) + Math.min(A.len, t1)) / 2, mx = A.ax + A.ux * tm, mz = A.az + A.uz * tm;
+        const u2 = Math.max(0, Math.min(B.len, t0 + overlap / 2));
+        const hd = Math.abs(terrainHeight(mx, mz) - terrainHeight(B.ax + B.ux * u2, B.az + B.uz * u2)); if (hd > 0.5) continue;
+        const wa = cur[A.wi], wb = cur[B.wi];
+        if (wa._rs === undefined) wa._rs = routeScore(wa);
+        if (wb._rs === undefined) wb._rs = routeScore(wb);
+        if (wa._rs > wb._rs) drop.add(B.wi);
+        else if (wb._rs > wa._rs) drop.add(A.wi);
+        else if (wa.link && !wb.link) drop.add(A.wi);
+        else if (wb.link && !wa.link) drop.add(B.wi);
+        else drop.add(lenOf(wa) <= lenOf(wb) ? A.wi : B.wi);
+      }
+    }
+    return drop;
+  };
+  // 1. Add short connector links from every way endpoint that is not already on another road to the nearest
+  //    road within SNAP metres. Connectors are real road pieces, so the drivable network stays continuous.
+  for (let round = 0; round < 2; round++) {
+    const idx = makeIndex();
+    const add = [];
+    for (let wi = 0; wi < ways.length; wi++) {
+      const w = ways[wi];
+      for (const p of [w.pts[0], w.pts[w.pts.length - 1]]) {
+        const hit = nearestOther(idx, p, wi, SNAP);
+        if (!hit || hit.d <= 0.02) continue;
+        if (overlapsRoad(idx, p, [hit.qx, hit.qz])) continue;
+        add.push({ cls: w.cls, name: w.name, pts: [[p[0], p[1]], [hit.qx, hit.qz]], healed: true, link: true });
+      }
+    }
+    if (!add.length) break;
+    for (const c of add) ways.push(c);
+  }
+  // 2. Iterate: remove road strips in water, detached components, dead-end stubs and overlapping duplicates
+  //    until the network is one connected piece with linked ends and no same-height parallel overlaps.
+  let cur = ways;
+  for (let iter = 0; iter < 120; iter++) {
+    cur = cur.filter((w) => {
+      if (w.cls < 6) return true;
+      for (let i = 0; i < w.pts.length - 1; i++) {
+        const a = w.pts[i], b = w.pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 12));
+        for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; if (landFactor(x, z) < 0.35 && terrainHeight(x, z) <= -1.45) return false; }
+      }
+      return true;
+    });
+    cur = compsAndFilter(cur);
+    const idx = makeIndex(cur);
+    cur = cur.filter((w, wi) => nearestOther(idx, w.pts[0], wi, LINK) && nearestOther(idx, w.pts[w.pts.length - 1], wi, LINK));
+    const drop = overlapDrop(cur);
+    if (drop.size) cur = cur.filter((w, wi) => !drop.has(wi));
+    if (!drop.size) {
+      const idx2 = makeIndex(cur);
+      let dead = 0; for (let wi = 0; wi < cur.length; wi++) { const w = cur[wi]; if (!nearestOther(idx2, w.pts[0], wi, LINK) || !nearestOther(idx2, w.pts[w.pts.length - 1], wi, LINK)) dead++; }
+      if (!dead) break;
+    }
+  }
+  ways.length = 0;
+  for (const w of cur) ways.push(w);
 }
 
 // ---------------------------------------------------------------- embedded textures
@@ -893,6 +1090,48 @@ export function buildWorld(renderer, opts = {}) {
 
   // ---- landmarks at their real coordinates
   const bridges = bridgeCorridors();
+  // Guard rails along every bridge deck over water: they keep cars on the deck and give each deck a collider.
+  const railSegs = [];
+  for (const w of rawWays()) {
+    if (w.cls > 1) continue;
+    const hw = ROAD_W[w.cls] / 2;
+    for (let k = 0; k < w.pts.length - 1; k++) {
+      const a = w.pts[k], b = w.pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+      if (len < 0.5) continue;
+      let over = 0;
+      for (const t of [0.25, 0.5, 0.75]) if (landFactor(a[0] + dx * t, a[1] + dz * t) < 0.85) over++;
+      if (over < 2) continue;
+      railSegs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], ux: dx / len, uz: dz / len, len, hw });
+    }
+  }
+  // distance from a point to a deck centreline segment
+  const deckDist = (px, pz, s) => {
+    const vx = px - s.ax, vz = pz - s.az, t = Math.max(0, Math.min(s.len, vx * s.ux + vz * s.uz));
+    return Math.hypot(vx - s.ux * t, vz - s.uz * t);
+  };
+  const hv = 0.3;
+  for (const s of railSegs) {
+    const { ux, uz, len, hw } = s, nx = -uz, nz = ux;
+    const margin = Math.min(2.5, len * 0.25), usable = Math.max(0.5, len - 2 * margin);
+    const chunks = Math.max(1, Math.ceil(usable / 8)), step = usable / chunks;
+    for (let j = 0; j < chunks; j++) {
+      const mid = margin + step * (j + 0.5), hu = Math.min(step, usable) / 2, off = hw + 0.4;
+      for (const side of [-1, 1]) {
+        const cx = s.ax + ux * mid + nx * off * side, cz = s.az + uz * mid + nz * off * side;
+        // skip a rail piece that lies on or near any bridge lane centreline (merge mouths, forks, crossings)
+        let clear = true;
+        for (const o of railSegs) {
+          for (const su of [-1, -0.5, 0, 0.5, 1]) for (const sv of [-1, 1]) {
+            const px = cx + ux * hu * su + nx * hv * sv, pz = cz + uz * hu * su + nz * hv * sv;
+            if (deckDist(px, pz, o) < 2.6) { clear = false; break; }
+          }
+          if (!clear) break;
+        }
+        if (!clear) continue;
+        addBox(cx, cz, Math.abs(ux) * hu + Math.abs(nx) * hv, Math.abs(uz) * hu + Math.abs(nz) * hv, ux, uz, hu, hv);
+      }
+    }
+  }
   const lm = addLandmarks({ scene, addBox, addCircle, bridges });
   // PHASE5: jump ramps with neon chevrons and gantries, wet puddles, rooftop water tanks and AC units
   scene.add(buildJumpMarkers());
@@ -1181,17 +1420,6 @@ function addLandmarks({ scene, addBox, addCircle, bridges }) {
       }
     }
     for (let i = 1; i < 26; i++) { const t = i / 26; for (const off of [-10.5, 10.5]) { const p = pt(t, off, deckY + 5.5); add(new THREE.BoxGeometry(1.3, 0.5, 1.3), glowM(0xffd9a0, 2.4), p[0], p[1], p[2]); } }
-    // deck edge barriers follow the real road centreline and leave a curb-free mouth at both ends
-    const halfW = (bGG ? ROAD_W[bGG.cls] : ROAD_W[0]) / 2;
-    for (let i = 0; i < 24; i++) {
-      const t = 0.05 + (i / 23) * 0.9;
-      if (t < 0.08 || t > 0.92) continue;
-      const fr = F.at(t);
-      for (const off of [-(halfW + 0.5), halfW + 0.5]) {
-        const p = pt(t, off, deckY);
-        addBox(p[0], p[2], 20, 20, fr.ux, fr.uz, Math.max(6, L / 34), 0.35);
-      }
-    }
   }
   // Bay Bridge (double span + LED sculpture, aligned to the real drivable road corridor)
   {
@@ -1220,16 +1448,6 @@ function addLandmarks({ scene, addBox, addCircle, bridges }) {
       const p = pt(t, 0, y - 0.3);
       add(new THREE.BoxGeometry(2.2, 0.45, 2.2), glowM(cols[i % cols.length], 1.7), p[0], y, p[2]);
       if (i % 3 === 0) { const q = pt(t, 0, deckY + 5.5); add(new THREE.BoxGeometry(1.2, 0.45, 1.2), glowM(0xfff0c8, 2.4), q[0], q[1], q[2]); }
-    }
-    const halfW2 = (bBB ? ROAD_W[bBB.cls] : ROAD_W[0]) / 2;
-    for (let i = 0; i < 24; i++) {
-      const t = 0.05 + (i / 23) * 0.9;
-      if (t < 0.08 || t > 0.92) continue;
-      const fr = F.at(t);
-      for (const off of [-(halfW2 + 0.5), halfW2 + 0.5]) {
-        const p = pt(t, off, deckY);
-        addBox(p[0], p[2], 20, 20, fr.ux, fr.uz, Math.max(6, L / 34), 0.35);
-      }
     }
   }
   // Chase Center (Mission Bay arena)
