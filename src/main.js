@@ -10,7 +10,8 @@ import { disposeCar, buildGlbRigOnly } from './car.js';
 import { openEvents, setEventsTab } from './events.js';
 import { openGarage } from './garage.js';
 import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap } from './play.js';
-import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks } from './playbase.js';
+import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks, addShake } from './playbase.js';
+import { airPre, airPost, airVisual, airInfo, initAir, setAirCollider } from './air.js'; // PHASE5
 export { startRaceNow, startFreeRoam };
 import { initGuide, updateGuide } from './guide.js';
 import { initFun, funReset, funPop, funState } from './fun.js';
@@ -90,6 +91,9 @@ window.addEventListener('resize', onResize);
 onResize();
 
 initPlay();
+// PHASE5: airborne physics hooks (launch off crests and jump ramps, landing bounce, no steering in the air)
+initAir({ onLand: (impact) => { if (impact > 2) addShake(Math.min(0.8, impact / 14)); if (sparks) sparks.spawn(player.x, (player.y || 0) + 0.35, player.z, Math.min(12, 3 + impact * 0.6), 5); } });
+setAirCollider((x, z, r) => world.collideCircle(x, z, r));
 initGuide(world);
 initFun({
   audio, save, money, writeSave, getRace: () => race,
@@ -461,14 +465,17 @@ function frame(nowMs) {
     showroom.update(dt, now, window.__garageDrag ? window.__garageDrag() : false);
   } else if (screen === 'race' && race) {
     if (!paused) {
+      airPre(player, dt); // PHASE5
       updateRace(dt, inp, now);
       if (race) {
         const r = race, p = player;
+        airPost(p, dt, inp); // PHASE5
         updateRaceCamera(dt, inp);
         updateGuide(dt, now, r, p);
         const top = p.stats.topSpeed / 3.6, sf = clamp(Math.abs(p.vF) / top, 0, 1);
         const boosting = p.boosting && inp.throttle && r.state === 'run';
         syncCar(p.vis, p.x, p.z, p.yaw, p.vF, dt, p.steer, boosting, clamp(-p.steer * Math.abs(p.vF) * 0.001, -0.05, 0.05), inp.brake && p.vF > 1);
+        airVisual(p.vis, p, dt); // PHASE5
         for (const rv of r.rivals) syncCar(rv.vis, rv.x, rv.z, rv.yaw, rv.speed, dt, 0, false, 0, rv.finished);
         const inRun = r.state === 'run' || r.state === 'countdown' || r.state === 'pick';
         const gearF = sf * 6, g = Math.min(6, Math.floor(gearF) + 1), within = gearF - (g - 1);
@@ -525,6 +532,8 @@ function boot() {
     get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
     get screen() { return screen; },
     get paused() { return paused; },
+    get air() { return airInfo(); }, JUMPS: world.jumps, // PHASE5
+    snapCam() { cameraSnap(); }, // PHASE5: test hook, snaps the chase camera after a teleport
     setDay(v) { save.day = !!v; writeSave(); applyDaylight(); },
     get day() { return !!save.day; },
     get hud() { return { ...hudState }; },
@@ -552,10 +561,13 @@ function boot() {
       for (let i = 0; i < steps && race && race.state !== 'done'; i++) {
         if (race.state === 'countdown') race.countdown = 0.0001;
         if (race.state === 'pick') { const b = document.querySelector('#upg-cards .upg-card'); if (b) b.click(); else break; }
+        airPre(player, 0.016); // PHASE5
         updateRace(0.016, input, performance.now() / 1000);
         if (race) {
           const p = player;
+          airPost(p, 0.016, input); // PHASE5
           syncCar(p.vis, p.x, p.z, p.yaw, p.vF, 0.016, p.steer, p.boosting && input.throttle && race.state === 'run', 0, input.brake && p.vF > 1);
+          airVisual(p.vis, p, 0.016); // PHASE5
           for (const rv of race.rivals) syncCar(rv.vis, rv.x, rv.z, rv.yaw, rv.speed, 0.016, 0, false);
           updateRaceCamera(0.016, input);
           if (sparks) sparks.update(0.016);
