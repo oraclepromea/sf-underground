@@ -8,7 +8,9 @@ import { buildShowroom } from './showroom.js';
 import { disposeCar } from './car.js';
 import { openEvents, setEventsTab } from './events.js';
 import { openGarage } from './garage.js';
-import { player, ensurePlayerVisual, initPlay, race, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, cameraSnap, clearRace, resetCarOnRoad, syncCar, applyUpgradeRefresh, sparks } from './play.js';
+import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace } from './play.js';
+import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks } from './playbase.js';
+export { startRaceNow, startFreeRoam };
 import { initGuide, updateGuide } from './guide.js';
 import { initFun, funReset, funPop } from './fun.js';
 
@@ -65,7 +67,7 @@ try {
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.06;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -78,7 +80,7 @@ const menuCam = new THREE.PerspectiveCamera(44, window.innerWidth / window.inner
 
 const composer = new EffectComposer(renderer);
 const renderPass = new RenderPass(world.scene, menuCam);
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.6 : 0.8, 0.55, 0.74);
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.4 : 0.5, 0.4, 0.9);
 composer.addPass(renderPass);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -261,9 +263,9 @@ let menuTime = 0;
 const SHOW = { x: 55, z: -452, yaw: 0 };
 function updateMenuCamera(dt, t) {
   const y0 = terrainHeight(SHOW.x, SHOW.z);
-  const a = -Math.PI / 2 + Math.sin(t * 0.05) * 0.52, r = 9.6;
-  menuCam.position.set(SHOW.x + Math.cos(a) * r, y0 + 2.1 + Math.sin(t * 0.09) * 0.3, SHOW.z + Math.sin(a) * r);
-  menuCam.lookAt(SHOW.x, y0 + 1.25, SHOW.z + 7);
+  const a = -Math.PI / 2 + Math.sin(t * 0.05) * 0.52, r = 7.6;
+  menuCam.position.set(SHOW.x + Math.cos(a) * r, y0 + 1.85 + Math.sin(t * 0.09) * 0.25, SHOW.z + Math.sin(a) * r);
+  menuCam.lookAt(SHOW.x, y0 + 1.05, SHOW.z + 7);
 }
 function placeShowcase() {
   if (!player.vis) return;

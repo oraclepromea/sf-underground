@@ -46,7 +46,7 @@ function renderGarage() {
 
   // ---------------- left panel
   const left = $('garage-left');
-  const boostPct = st.nitrousPower > 1 ? (st.nitrousPower - 1) / 0.44 : 0;
+  const boostPct = st.nitrousPower > 1 ? (st.nitrousPower - 1) / 0.65 : 0;
   left.innerHTML = `
     <div class="car-head">
       <button class="car-arrow" id="car-prev" aria-label="Previous car">‹</button>
@@ -60,8 +60,8 @@ function renderGarage() {
       : `<button class="btn btn-main btn-sm" id="btn-buy-car" ${save.cash < carDef.price ? 'disabled' : ''}>BUY ${money(carDef.price)}</button>`}
     </div>
     <div class="stats">
-      ${statRow('TOP SPEED', st.topSpeed, st.topSpeed / 340, ' km/h')}
-      ${statRow('ACCELERATION', st.accel.toFixed(1), st.accel / 14, ' m/s²')}
+      ${statRow('TOP SPEED', st.topSpeed, st.topSpeed / 400, ' km/h')}
+      ${statRow('ACCELERATION', st.accel.toFixed(1), st.accel / 20, ' m/s²')}
       ${statRow('HANDLING', st.handling.toFixed(1), st.handling / 12)}
       ${statRow('NITROUS', st.nitrousPower > 1 ? '×' + st.nitrousPower.toFixed(2) : 'STREET', boostPct, st.nitrousPower > 1 ? ` · ${st.boostTime.toFixed(1)}s` : '')}
     </div>`;

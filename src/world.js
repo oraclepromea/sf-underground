@@ -92,19 +92,19 @@ export function buildWorld(renderer, opts = {}) {
   const mobile = !!opts.mobile;
   const scene = new THREE.Scene();
   const E = makeEnvironment(renderer);
-  scene.environment = E.env; scene.environmentIntensity = 0.95;
-  scene.background = E.sky; scene.backgroundIntensity = 0.75;
+  scene.environment = E.env; scene.environmentIntensity = 0.5;
+  scene.background = E.sky; scene.backgroundIntensity = 0.55;
   scene.fog = new THREE.FogExp2(0x0c1430, mobile ? 0.00125 : 0.00095);
 
   // ---- lights
-  const hemi = new THREE.HemisphereLight(0x33477a, 0x0a0a10, 0.85); scene.add(hemi);
-  const moon = new THREE.DirectionalLight(0xa9c0ff, 1.25);
+  const hemi = new THREE.HemisphereLight(0x3a5088, 0x0b0b12, 0.78); scene.add(hemi);
+  const moon = new THREE.DirectionalLight(0xa9c0ff, 1.0);
   moon.castShadow = true; moon.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   const sc = moon.shadow.camera; sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42; sc.near = 1; sc.far = 320; moon.shadow.bias = -0.0006;
   scene.add(moon, moon.target);
   // neon spill lights around the city
   const spill = [[55, -330, 0xff5030, 40], [200, 40, 0x19c8ff, 55], [-200, 40, 0xff2bd6, 55], [440, -330, 0xffc060, 55], [-385, 220, 0x19c8ff, 45]];
-  for (const [x, z, col, it] of spill) { const l = new THREE.PointLight(col, it, 90, 2); l.position.set(x, 9, z); scene.add(l); }
+  for (const [x, z, col, it] of spill) { const l = new THREE.PointLight(col, it * 0.55, 80, 2); l.position.set(x, 9, z); scene.add(l); }
 
   // ---- terrain
   const tx = buildRoadTextures(mobile ? 1024 : 2048);
@@ -115,7 +115,7 @@ export function buildWorld(renderer, opts = {}) {
   const pos = tg.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, terrainHeight(pos.getX(i), pos.getZ(i)));
   tg.computeVertexNormals();
-  const roadMat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1.0, metalness: 0.42, envMapIntensity: 1.55 });
+  const roadMat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1.0, metalness: 0.22, envMapIntensity: 1.3 });
   const terrain = new THREE.Mesh(tg, roadMat); terrain.receiveShadow = true; scene.add(terrain);
 
   // ---- water

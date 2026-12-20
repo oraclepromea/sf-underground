@@ -21,7 +21,7 @@ function drawCity(S, mode) {
   g.fillStyle = col ? '#0b0d12' : '#c8c8c8'; g.fillRect(0, 0, S, S);
 
   // ---- sidewalks (concrete slabs)
-  g.fillStyle = col ? '#2b2e35' : '#a6a6a6';
+  g.fillStyle = col ? '#25282e' : '#b2b2b2';
   const sw = ROAD_HALF + WALK;
   for (const l of LINES) { g.fillRect(X(l - sw), 0, W(sw * 2), S); g.fillRect(0, Z(l - sw), S, W(sw * 2)); }
   // Market sidewalks
@@ -51,11 +51,11 @@ function drawCity(S, mode) {
   }
 
   // ---- asphalt roads
-  const roadCol = col ? '#121419' : '#3a3a3a';
+  const roadCol = col ? '#13151a' : '#767676';
   for (const l of LINES) { g.fillStyle = roadCol; g.fillRect(X(l - ROAD_HALF), 0, W(ROAD_HALF * 2), S); g.fillRect(0, Z(l - ROAD_HALF), S, W(ROAD_HALF * 2)); }
   // Market Street asphalt (wide boulevard)
   g.save(); g.translate(X(MA.x), Z(MA.z)); g.rotate(Math.atan2(MB.z - MA.z, MB.x - MA.x));
-  g.fillStyle = col ? '#101218' : '#343434'; g.fillRect(0, -W(9.2), mLen, W(18.4));
+  g.fillStyle = col ? '#12141a' : '#707070'; g.fillRect(0, -W(9.2), mLen, W(18.4));
   g.fillStyle = col ? 'rgba(190,196,206,0.5)' : '#d0d0d0';
   g.fillRect(0, -W(9.55), mLen, W(0.35)); g.fillRect(0, W(9.2), mLen, W(0.35));
   if (col) {

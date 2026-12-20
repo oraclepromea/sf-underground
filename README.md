@@ -1,133 +1,94 @@
-# SF Underground
+# SF UNDERGROUND
 
-A 3D night street-racing game set in San Francisco. It runs fully in the browser. No install, no build step, no server.
+Night street racing on the hills of San Francisco. Tune cars, beat rivals, run the city.
+
+![SF Underground race](screenshots/race.jpg)
 
 ## Play it
 
-1. Download or clone this repo. On GitHub, click **Code → Download ZIP**, then unzip it.
-2. Double-click `index.html`. It opens in your browser (Chrome, Brave, Edge, Firefox or Safari) and the game starts.
+1. Download or clone this repo.
+2. Double-click **`index.html`**.
 
-That is all. You do not need Node, npm or a terminal.
-
-Notes:
-- The game loads `vendor/three-bundle.js` and `game.js` with normal `<script>` tags. It also works from `file://`, because there are no ES module imports and no `fetch()` calls at runtime.
-- Music starts on your first click or tap. Browsers block audio before that.
-- Progress is saved in your browser with `localStorage`. If your browser blocks storage for local files, the game still runs, but progress is lost when you close the tab.
-- To start a fresh save, clear the site data for this file in your browser settings.
-
-## How to play
-
-1. Type a crew name on the main menu (optional) and press **SET**.
-2. **RACE**: pick the Rival Ladder, a Sprint, Checkpoint Rush or Free Roam.
-3. **GARAGE**: buy cars, paint, rims, spoilers, body kits, neon underglow, window tint, exhaust, engine, turbo and nitrous. Every mod changes the 3D car and the stats.
-4. Win races to earn cash and respect. Respect unlocks the better parts and cars. Beat a rival to unlock the next one.
-
-The music button in the top right (or **M**) switches tracks. **SFX** turns sound effects on and off.
-
-### Controls
-
-| Action | Keyboard |
-| --- | --- |
-| Throttle | W / Up arrow |
-| Brake / reverse | S / Down arrow |
-| Steer | A, D / Left, Right arrows |
-| Handbrake drift | Space |
-| Nitrous | Shift (or N) |
-| Reset car on road | R |
-| Switch music track | M |
-| Pause | Esc or P |
-
-On a phone or tablet, touch buttons appear: steer left and right, DRIFT, BRAKE, N2O, GAS.
-
-### Tips
-
-- Nitrous fills over time and when you drift. Use it on straights.
-- Handbrake (Space) plus steering starts a drift. Hold throttle to keep the slide.
-- Hills are real: steep climbs slow you down, and you roll faster downhill.
-- The cyan gate is your next checkpoint. The gold gate is the start or finish line.
+That is all. No install, no build, no server. The game runs straight from `file://` in Chrome, Brave, Edge and Firefox. The Three.js bundle and the game code are already committed as classic scripts (`vendor/three-bundle.js` and `game.js`).
 
 ## What is in the game
 
-**World**: a procedurally built San Francisco at night. Hills, fog, wet asphalt, the Golden Gate Bridge and the Bay Bridge, the Transamerica Pyramid, Coit Tower, the Painted Ladies, the Chinatown Dragon Gate, the Ferry Building, a moving cable car, traffic, street lamps, neon signs and billboards. The city map is about 1.2 km by 1.2 km.
+**Race guidance**
+- Big glowing 3D arrows hover over the road and point along the route to the next gate.
+- Animated chevrons on the asphalt flow toward the next gate.
+- The next gate has a tall light beam and a pulsing ring on the ground, visible far away and through traffic. The finish gate is gold.
+- A LEFT / RIGHT turn warning shows before every corner, and the top-left HUD shows the distance to the next gate.
+- The minimap shows the route, a line to the next gate, traffic, rivals and your car. A blinking WRONG WAY sign shows if you drive the wrong way.
 
-**Cars** (6 base cars, each with its own 3D body shape):
+**Scoring and rewards**
+- Drift scoring with a combo meter. The combo goes up on drifts, near misses, clean stretches and checkpoints. It drops when you crash or run out of time.
+- Near-miss bonuses for passing traffic close at speed.
+- Cash and respect popups fly in on every reward. Style cash is paid during the race and a clean run pays a bonus at the finish.
+- Split feedback, best combo, best times and a NEW BEST callout on the results screen.
+- A 3-2-1-GO countdown at the start of every race.
 
-| Car | Top speed | Accel | Handling | Price |
-| --- | --- | --- | --- | --- |
-| Kite Hatch | 170 km/h | 6.6 m/s² | 7.4 | Free |
-| Kaze GT | 200 km/h | 7.5 m/s² | 8.1 | $14,500 |
-| Bayline | 218 km/h | 8.1 m/s² | 8.3 | $26,000 |
-| Aurelia RS | 238 km/h | 9.0 m/s² | 9.3 | $39,000 |
-| Vortex V8 | 256 km/h | 9.7 m/s² | 8.5 | $56,000 |
-| Phantom X | 294 km/h | 11.3 m/s² | 10.3 | $98,000 |
+**Mid-race upgrades**
+- On checkpoints 1, 3, 5 and so on, the race pauses on a pick-one-of-three card: engine, turbo, exhaust, spoiler, body kit, rims or nitrous.
+- The upgrade is free, it is installed on your car at once (wings, scoops, exhaust tips, wider arches and stats change live) and the nitro tank refills. Keys 1-3 or click. In Free Roam a card appears every few seconds of cruising.
 
-**Mods** (12 paint colours, gloss / metallic / matte / chrome finishes, 4 rims, 4 spoilers, 3 body kits, 6 neon underglow colours, 4 window tints, 4 exhausts, 3 engine stages, 3 turbos, 3 nitrous stages). They change the mesh and the handling model, not only the numbers. Higher tiers unlock with respect.
+**Speed and boost**
+- Higher top speeds and faster acceleration for all six cars, with rivals and prizes rebalanced to match.
+- Nitrous gives a stronger push, a wider FOV, speed lines, screen shake, exhaust flames and a louder boost.
 
-**Modes**:
-- **Rival Ladder**: 5 rivals (Dante Cruz, Mika Sol, Jax Reyes, Nadia Volkov, Kingpin), each with a crew, a car, a route and a difficulty. Beat one to unlock the next. You get cash, respect and a spot on the ladder.
-- **Sprints**: 4 street races, each with a faster first rival to beat for the best time.
-- **Checkpoint Rush**: beat the clock through checkpoints. Each checkpoint adds time. Earn a bonus for each one.
-- **Free Roam**: endless cruise through the city with traffic.
+**Cars**
+- Six body shapes (hatch, coupe, fastback, sedan, muscle, super) built from curved profiles with clear real wheel arches, wheels with rims, tyres and brake calipers, clear tinted glass, clearcoat metallic paint, headlights, brake lights, spoilers, exhausts, hood scoops and neon underglow.
+- Traffic cars use the same body shapes and materials.
 
-**Save**: progress (crew name, cash, respect, cars, mods, beaten rivals, best times) is saved in `localStorage` under `sf-underground-save-v1`.
+**World**
+- San Francisco at night: hills, wet asphalt with lane lines, double yellow lines, crosswalks, curbs and sidewalks, puddles and tyre wear.
+- Blocks of brick, stone, glass tower and modern buildings with glowing window grids, roofs with AC units, water tanks and antenna beacons, neon storefront signs, awnings and rooftop billboards.
+- Street lamps and trees line every street.
+- Landmarks: Golden Gate Bridge (art-deco towers, cables, suspender ropes, deck lamps), Bay Bridge (with the LED light sculpture), Transamerica Pyramid, Coit Tower, the Painted Ladies, the Chinatown Dragon Gate, the Ferry Building with its clock tower, and a moving cable car.
+- Rendering: ACES filmic tone mapping, sRGB output, a generated night-sky environment map (sky, stars, moon, horizon city glow) used through PMREM for reflections on paint, glass and wet roads, a shadow-casting moon light that follows your car, bloom on neon, lamps and signs, depth fog and a night sky.
 
-**Audio**: all sound is made in code with the Web Audio API, with no audio files.
-- 5 music tracks: *Fogline* (menu synthwave), *Chase* (synthwave), *Rush* (drum and bass), *Hype* (808 rap beat), *Finale* (trance). Tracks play in a loop with a 16th-step sequencer.
-- FX: engine, tire screech, nitrous wind and blow-off, crash, checkpoint chime, countdown beeps, cash, win / lose jingle, UI clicks.
+**Still in the game**: six cars with paints, finishes, engine, turbo, nitrous, exhaust, rims, spoiler, kit, tint and neon mods, five rivals on a ladder, four sprints, Checkpoint Rush, free roam, four music tracks, live engine audio, touch controls for phones, saves in `localStorage` (skipped safely if the browser blocks it), auto quality drop on slow devices.
 
-**Graphics**: Three.js r170 bundled locally in `vendor/three-bundle.js` (core + EffectComposer, RenderPass, UnrealBloomPass, OutputPass; no CDN at runtime). Custom sky shader, fog, bloom, wet-road puddle shading, instanced buildings, lamps and trees. Add `?hq` to the URL to turn off the automatic quality drop.
+## Controls
 
-## Performance
+| Key | Action |
+| --- | --- |
+| W A S D / arrows | Drive |
+| Space | Handbrake / drift |
+| Shift or N | Nitrous |
+| 1 2 3 | Pick an upgrade card |
+| R | Reset to the road |
+| Esc | Pause |
+| M | Music on / off |
 
-The game lowers pixel ratio, then turns off bloom, when the frame rate stays under about 36 fps for a moment. On a normal GPU it runs at full quality, usually 60 fps. If your device is slow, the game lowers quality by itself. Use `?hq` to keep full quality.
+On a phone, use the on-screen pads.
 
 ## Screenshots
 
-The `screenshots/` folder holds captures of the game running from `file://` (JPEG; 1366×768 desktop, 390×844 phone):
+Captured from `index.html` opened from disk.
 
-`menu.jpg`, `events.jpg`, `garage.jpg`, `race.jpg`, `checkpoint.jpg`, `results.jpg`, `freeroam.jpg`, `mobile-menu.jpg`, `mobile-garage.jpg`, `mobile-race.jpg`.
+| | |
+| --- | --- |
+| ![menu](screenshots/menu.jpg) | ![garage](screenshots/garage.jpg) |
+| ![race](screenshots/race.jpg) | ![boost](screenshots/boost.jpg) |
+| ![upgrade](screenshots/upgrade.jpg) | ![checkpoint](screenshots/checkpoint.jpg) |
+| ![events](screenshots/events.jpg) | ![free roam](screenshots/freeroam.jpg) |
+| ![results](screenshots/results.jpg) | ![mobile race](screenshots/mobile-race.jpg) |
 
-## Project layout
+## Assets and licence
 
-```
-index.html            page shell and overlays; loads the two classic scripts below
-game.js               built game code (classic script, committed)
-vendor/three-bundle.js  built Three.js bundle (classic script, committed, sets window.SFU_THREE)
-css/style.css         neon / chrome UI theme, responsive and touch layout
-src/main.js           game loop, physics, races, rivals, camera, HUD, input, save, quality
-src/events.js         events screen (rival ladder, sprints, checkpoint rush, free roam)
-src/garage.js         tuner garage UI (car carousel, paint, finishes, mods, neon, buying)
-src/world.js          terrain, city map, buildings, landmarks, lamps, trees, collisions, minimap
-src/car.js            procedural 3D cars (bodies, mods, wheels, lights) and traffic cars
-src/showroom.js       turntable showroom for the garage
-src/audio.js          Web Audio music engine, tracks, instruments and SFX
-src/data.js           cars, paints, mods, stat maths, routes, rivals, ranks
-src/three.js          re-exports the global Three.js bundle for the source modules
-src/vendor-entry.js   entry point used to build the Three.js bundle
-scripts/build.mjs     builds vendor/three-bundle.js and game.js (developers only)
-scripts/make-shots.mjs  captures the screenshots from the built game (developers only)
-screenshots/          game captures
-server.js             optional tiny static server for local development
-```
+No third-party art, textures, models or sound files are bundled. Everything you see is generated in code at run time: car bodies, wheel rims, building facades, road markings, signs, billboards, the night-sky environment map, the minimap and the audio.
 
-## For developers (optional)
+I checked free asset libraries before building: Poly Haven (CC0 HDRIs, textures, models), ambientCG (CC0 PBR textures), Kenney (CC0) and Quaternius (own licence, no redistribution as assets). None were needed: the browser cannot fetch local texture files from `file://` without a server, and a bundled HDRI would have added megabytes to the repo.
 
-You do not need any of this to play. The bundles are committed, so the repo works as is.
+## For developers
 
-To change the source and rebuild:
+- `src/` holds the readable modules: `main.js` (boot, HUD, loop), `play.js` + `playbase.js` (racing, physics), `guide.js` (arrows, beam, warnings), `fun.js` (scoring, popups, upgrade cards), `car.js`, `world.js`, `roads.js`, `buildings.js`, `landmarks.js`, `showroom.js`, `garage.js`, `events.js`, `data.js`, `audio.js`, `three.js`.
+- `npm install`, then `npm run build` rebuilds `vendor/three-bundle.js` and `game.js` with esbuild.
+- `node scripts/make-shots.mjs` (after `npm i --no-save playwright` and `npx playwright install chromium`) recaptures `screenshots/` from `file://` and fails on any console error.
+- GitHub Actions runs the build and the screenshot script on every push to `main`, then commits the bundles and screenshots. Open `index.html?hq` to force full quality.
+- Debug hooks: `window.__sfu` exposes `startById(kind, id)`, `skipCountdown()`, `warpToNextCp()`, `pickFirst()`, `sim(seconds, input)`, `grant(n)` and `race`.
+- Performance was checked under software WebGL only (Playwright Chromium). Real-GPU frame rate on your own machine has not been measured.
 
-```bash
-npm install
-npm run build
-```
+## Save data
 
-`npm run build` rebuilds `vendor/three-bundle.js` and `game.js`. A GitHub Actions workflow (`.github/workflows/build.yml`) also rebuilds and commits both bundles and the screenshots on every push to `main`. `npm start` serves the folder at http://localhost:3000 if you prefer a local server.
-
-## Debug hooks
-
-`window.__sfu` is exposed for testing and debugging: `save`, `player`, `audio`, `quality`, `race`, `screen`, `startById(kind, id)`, `skipCountdown()`, `warpToNextCp()`, `sim(seconds, input)`, `grant(n)`.
-
-## Notes
-
-- No copyrighted music, images, models or audio files are used. All art and sound is generated in code.
-- Built and tested in Chromium with software WebGL, opened from `file://` and from a local server. A real GPU was not available in the test environment, so the 60 fps target was not measured on real hardware.
+Progress is saved in `localStorage` under `sf-underground-save-v1`. Clear site data or the browser's local storage to reset.

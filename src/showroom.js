@@ -5,15 +5,15 @@ export function buildShowroom(env) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x04050a);
   scene.environment = env;
-  scene.environmentIntensity = 0.7;
+  scene.environmentIntensity = 0.5;
   const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 100);
 
-  scene.add(new THREE.AmbientLight(0x7788bb, 0.22));
-  const key = new THREE.SpotLight(0xfff2e0, 210, 46, 0.55, 0.85, 1.9);
+  scene.add(new THREE.AmbientLight(0x7788bb, 0.16));
+  const key = new THREE.SpotLight(0xfff2e0, 55, 46, 0.55, 0.9, 1.9);
   key.position.set(2.5, 9.5, 7); key.target.position.set(0, 0.5, 0); scene.add(key, key.target);
-  const cyan = new THREE.PointLight(0x19e3ff, 16, 20, 2); cyan.position.set(-5.5, 3.2, -3.5); scene.add(cyan);
-  const magenta = new THREE.PointLight(0xff2bd6, 16, 20, 2); magenta.position.set(5.5, 2.8, -4.5); scene.add(magenta);
-  const warm = new THREE.PointLight(0xff9c55, 7, 16, 2); warm.position.set(0, 1.4, 6.5); scene.add(warm);
+  const cyan = new THREE.PointLight(0x19e3ff, 12, 20, 2); cyan.position.set(-5.5, 3.2, -3.5); scene.add(cyan);
+  const magenta = new THREE.PointLight(0xff2bd6, 12, 20, 2); magenta.position.set(5.5, 2.8, -4.5); scene.add(magenta);
+  const warm = new THREE.PointLight(0xff9c55, 4, 16, 2); warm.position.set(0, 1.4, 6.5); scene.add(warm);
 
   // floor
   const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 56), new THREE.MeshStandardMaterial({ color: 0x090b12, roughness: 0.2, metalness: 0.7, envMapIntensity: 1.2 }));

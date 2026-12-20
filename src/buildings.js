@@ -12,10 +12,10 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 
 // ---------------------------------------------------------------- facade textures
 const BASE = [
-  ['#5c3529', '#4e2c23', '#6b4033'],   // 0 brick
-  ['#6b6459', '#564f46', '#7b7263'],   // 1 stone / concrete
-  ['#0c1726', '#08111d', '#10203a'],   // 2 glass tower
-  ['#262c36', '#1c222b', '#323a46'],   // 3 modern panel
+  ['#7a4331', '#643829', '#8a523c'],   // 0 brick
+  ['#8a8275', '#6f675c', '#9a9080'],   // 1 stone / concrete
+  ['#122236', '#0c1a2b', '#182c4c'],   // 2 glass tower
+  ['#343c48', '#272e38', '#3f4956'],   // 3 modern panel
 ];
 const FACADE = new Map();
 function facade(kind, variant) {
@@ -29,9 +29,9 @@ function facade(kind, variant) {
   // wall noise and grime
   for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.045)'; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 5, 1 + rnd() * 3); }
   const tower = kind === 2;
-  const cols = tower ? 10 : 7, rows = tower ? 22 : 9;
+  const cols = tower ? 10 : 9, rows = tower ? 22 : 10;
   const cw = S / cols, ch = S / rows;
-  const litP = [0.3, 0.3, 0.62, 0.44][kind];
+  const litP = [0.22, 0.22, 0.44, 0.3][kind];
   const frames = [['#2b1a15', '#8f7a5e'], ['#3a3630', '#9c9488'], ['#1a2434', '#2f4a70'], ['#12161c', '#4a5566']][kind];
   // brick courses / panel seams
   if (kind === 0) {
@@ -45,7 +45,7 @@ function facade(kind, variant) {
   }
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const px = c * cw, py = r * ch;
-    const mx = tower ? cw * 0.06 : cw * 0.2, my = tower ? ch * 0.14 : ch * 0.22;
+    const mx = tower ? cw * 0.06 : cw * 0.17, my = tower ? ch * 0.14 : ch * 0.2;
     const wx = px + mx, wy = py + my, ww = cw - mx * 2, wh = ch - my * 1.7;
     const lit = rnd() < litP;
     // frame
@@ -54,7 +54,7 @@ function facade(kind, variant) {
     const gr = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
     if (lit) {
       const warm = rnd() < 0.72;
-      const cc = warm ? ['#ffd28a', '#ffe3b0', '#ffb964', '#fff0c8'][(rnd() * 4) | 0] : ['#bfe3ff', '#d8f1ff', '#9fd4ff'][(rnd() * 3) | 0];
+      const cc = warm ? ['#ffc470', '#ffd590', '#f7a94e', '#ffe2a8'][(rnd() * 4) | 0] : ['#a6d4ff', '#c2e6ff', '#86c2ff'][(rnd() * 3) | 0];
       gr.addColorStop(0, cc); gr.addColorStop(1, warm ? '#c98a3a' : '#6f9bd0');
       g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
       e.fillStyle = cc; e.fillRect(wx, wy, ww, wh);
@@ -158,7 +158,7 @@ export function addCity(ctx) {
     const f = facade(kind, variant);
     let mat = matCache.get(key);
     if (!mat) {
-      mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emi, emissive: new THREE.Color(0xffffff), emissiveIntensity: kind === 2 ? 1.35 : 1.1, roughness: kind === 2 ? 0.32 : 0.86, metalness: kind === 2 ? 0.55 : 0.08, envMapIntensity: kind === 2 ? 1.0 : 0.35 });
+      mat = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emi, emissive: new THREE.Color(0xffffff), emissiveIntensity: kind === 2 ? 0.82 : 0.62, roughness: kind === 2 ? 0.3 : 0.82, metalness: kind === 2 ? 0.55 : 0.08, envMapIntensity: kind === 2 ? 1.1 : 0.6 });
       matCache.set(key, mat);
     }
     const inst = new THREE.InstancedMesh(boxGeo, [mat, mat, roofMat, roofMat, mat, mat], list.length);
@@ -197,7 +197,7 @@ export function addCity(ctx) {
     root.add(mm);
   }
   if (beacons.length) {
-    const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }), beacons.length);
+    const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2a2a).multiplyScalar(2.2), toneMapped: false }), beacons.length);
     beacons.forEach((a, i) => { V.set(a.x, a.y, a.z); SC.set(1, 1, 1); M.compose(V, Q, SC); bm.setMatrixAt(i, M); });
     root.add(bm);
   }
@@ -223,7 +223,7 @@ export function addCity(ctx) {
     const o = opts[0]; if (o.dist > 34) return;
     const word = signWords[i % signWords.length], colr = signCols[(rnd() * signCols.length) | 0];
     const wide = o.sx ? b.d : b.w; const sw = Math.min(wide * 0.72, 12);
-    const mat = new THREE.MeshBasicMaterial({ map: signTexture(word, colr), transparent: true, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ map: signTexture(word, colr), transparent: true, toneMapped: false, depthWrite: false, side: THREE.DoubleSide }); mat.color.setScalar(2.2);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw / 4), mat);
     const gy = terrainHeight(b.x, b.z) + 4.6;
     if (o.sx) { sg.position.set(b.x + o.sx * (b.w / 2 + 0.25), gy, b.z); sg.rotation.y = o.sx * Math.PI / 2; }
@@ -250,7 +250,7 @@ export function addCity(ctx) {
   const ads = [['SF UNDERGROUND', 'NIGHT RACING', '#0a3d8a', '#19e3ff'], ['NITRO COLA', 'ICE COLD SPEED', '#a00a2c', '#ff3bd4'], ['BAY RADIO', '94.9 FM', '#123a2a', '#7dff5a'], ['TURBO TEA', 'DRINK FAST', '#5a2a00', '#ffb347']];
   shuffle(buildings.filter((b) => b.h > 22 && b.h < 70 && !nearMarket(b.x, b.z))).slice(0, 7).forEach((b, i) => {
     const [t, s, c1, c2] = ads[i % ads.length]; const top = b.y + b.h;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.2), new THREE.MeshBasicMaterial({ map: adTexture(t, s, c1, c2), toneMapped: false, side: THREE.DoubleSide }));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(14, 5.2), new THREE.MeshBasicMaterial({ map: adTexture(t, s, c1, c2), toneMapped: false, side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.5, 1.5) }));
     p.position.set(b.x, top + 4.4, b.z); p.rotation.y = b.x > 0 ? -Math.PI / 2 + 0.35 : Math.PI / 2 - 0.35;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.6, 14.4), new THREE.MeshStandardMaterial({ color: 0x14171d, metalness: 0.6, roughness: 0.5 }));
     frame.position.copy(p.position); frame.rotation.copy(p.rotation); frame.translateZ(-0.2);
@@ -283,7 +283,7 @@ export function addCity(ctx) {
   const armM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), poleM.material, arms.length);
   const qr = new THREE.Quaternion();
   arms.forEach((a, i) => { V.set(a.x, a.y, a.z); SC.set(a.rx ? 0.08 : 1.9, 0.09, a.rx ? 1.9 : 0.08); M.compose(V, Q, SC); armM.setMatrixAt(i, M); });
-  const headM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.13, 0.9), new THREE.MeshBasicMaterial({ color: 0xffe0aa, toneMapped: false }), heads.length);
+  const headM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.13, 0.9), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffdca0).multiplyScalar(2.4), toneMapped: false }), heads.length);
   heads.forEach((h, i) => { V.set(h.x, h.y, h.z); SC.set(1, 1, 1); M.compose(V, Q, SC); headM.setMatrixAt(i, M); });
   root.add(poleM, armM, headM);
 

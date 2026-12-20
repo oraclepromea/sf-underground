@@ -82,7 +82,7 @@ export function addLandmarks(ctx) {
     // elevator wings
     for (const sx of [-1, 1]) { add(g, new THREE.BoxGeometry(6.5, 66, 9), pale, sx * 16.5, 64, 0); add(g, new THREE.BoxGeometry(9, 46, 6.5), pale, 0, 55, sx * 16.5); }
     add(g, new THREE.CylinderGeometry(0.7, 1.3, 34, 8), pale, 0, 286, 0);
-    const bc = add(g, new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }), 0, 304, 0);
+    const bc = add(g, new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2a2a).multiplyScalar(2.2), toneMapped: false }), 0, 304, 0);
     beacons.push({ mesh: bc, rate: 1.3, phase: 0.4 });
     addBox(330, -330, 30, 30);
   }
@@ -98,9 +98,9 @@ export function addLandmarks(ctx) {
     // fluting ribs
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; add(g, new THREE.BoxGeometry(0.9, 38, 0.9), cream, Math.cos(a) * 7.8, 23, Math.sin(a) * 7.8, 0, -a, 0); }
     // lantern crown arches glowing
-    const glow = new THREE.MeshBasicMaterial({ color: 0xffd58a, toneMapped: false });
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd58a).multiplyScalar(1.8), toneMapped: false });
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(g, new THREE.BoxGeometry(2.4, 3.2, 0.3), glow, Math.cos(a) * 6.9, 40, Math.sin(a) * 6.9, 0, -a + Math.PI / 2, 0); }
-    const bc = add(g, new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false }), 0, 61.5, 0);
+    const bc = add(g, new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a3a).multiplyScalar(2.2), toneMapped: false }), 0, 61.5, 0);
     beacons.push({ mesh: bc, rate: 1.1, phase: 1.2 });
     addCircle(cx, cz, 14);
   }
@@ -110,7 +110,7 @@ export function addLandmarks(ctx) {
     const pastel = ['#e8b7c6', '#9fd4e8', '#f2dca0', '#b6e3c0', '#e9c3a0', '#c9b8ea'];
     const trim = mat({ color: 0xf4f1e8, roughness: 0.75 });
     const roofM = mat({ color: 0x2f3138, roughness: 0.6, metalness: 0.25 });
-    const winGlow = new THREE.MeshBasicMaterial({ color: 0xffd898, toneMapped: false });
+    const winGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc878).multiplyScalar(1.4), toneMapped: false });
     const winDark = mat({ color: 0x101826, roughness: 0.25, metalness: 0.6, envMapIntensity: 1.2 });
     for (let i = 0; i < 6; i++) {
       const hx = -332, hz = 300 + i * 12.6, y0 = terrainHeight(hx, hz) - 0.3;
@@ -156,7 +156,7 @@ export function addLandmarks(ctx) {
     const green = mat({ color: 0x1e7a4c, roughness: 0.45, metalness: 0.3, envMapIntensity: 0.9 });
     const gold = mat({ color: 0xe8b93a, roughness: 0.3, metalness: 0.9, envMapIntensity: 1.6 });
     const stone = mat({ color: 0x8c8b86, roughness: 0.85 });
-    const lantern = new THREE.MeshBasicMaterial({ color: 0xff4a2a, toneMapped: false });
+    const lantern = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4a2a).multiplyScalar(2.0), toneMapped: false });
     for (const sx of [-1, 1]) {
       add(g, new THREE.BoxGeometry(2.4, 1.3, 2.4), stone, sx * 9.8, 0.65, 0);
       add(g, new THREE.CylinderGeometry(0.52, 0.6, 7.4, 12), red, sx * 9.8, 4.2, 0);
@@ -211,7 +211,7 @@ export function addLandmarks(ctx) {
     for (let i = 0; i < 4; i++) { const pl = add(g, new THREE.PlaneGeometry(7.4, 7.4), cm, 0, 46.5, 0); pl.rotation.y = i * Math.PI / 2; pl.translateZ(4.86); }
     add(g, new THREE.ConeGeometry(7.6, 8, 4), roofM, 0, 56.6, 0, 0, Math.PI / 4);
     add(g, new THREE.CylinderGeometry(0.25, 0.4, 6, 6), roofM, 0, 62.5, 0);
-    const bc = add(g, new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3a3a, toneMapped: false }), 0, 65.8, 0);
+    const bc = add(g, new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a3a).multiplyScalar(2.2), toneMapped: false }), 0, 65.8, 0);
     beacons.push({ mesh: bc, rate: 0.9, phase: 2.1 });
     for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) add(g, new THREE.BoxGeometry(0.5, 5, 0.5), wall, sx * (30 - i * 1.2), 17.5, 6.2 - i * 1.6);
     addCircle(592, -592, 30);
@@ -224,7 +224,7 @@ export function addLandmarks(ctx) {
     const g = new THREE.Group(); root.add(g);
     add(g, new THREE.BoxGeometry(25, 1.4, 900), deckM, BX, 19, -1050);
     for (const sx of [-1, 1]) add(g, new THREE.BoxGeometry(0.7, 2.2, 900), orange, BX + sx * 12.2, 19.4, -1050);
-    const lampM = new THREE.MeshBasicMaterial({ color: 0xffd48a, toneMapped: false });
+    const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd48a).multiplyScalar(1.8), toneMapped: false });
     const lamps = [];
     for (let z = -620; z > -1480; z -= 34) for (const sx of [-1, 1]) lamps.push([BX + sx * 11.6, 21.6, z]);
     const lampGeo = new THREE.BoxGeometry(0.5, 0.5, 1.1);
@@ -244,7 +244,7 @@ export function addLandmarks(ctx) {
         add(g, new THREE.BoxGeometry(5.8, 1.4, 5.8), orange, tx, 62, tz);
         add(g, new THREE.BoxGeometry(5.0, 1.2, 5.0), orange, tx, 105, tz);
         add(g, new THREE.BoxGeometry(4.2, 1.0, 4.2), orange, tx, 132.4, tz);
-        const bc = add(g, new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }), tx, 135, tz);
+        const bc = add(g, new THREE.SphereGeometry(0.9, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2a2a).multiplyScalar(2.2), toneMapped: false }), tx, 135, tz);
         beacons.push({ mesh: bc, rate: 0.8, phase: tz * 0.01 });
       }
       for (const [y, w] of [[40, 25], [68, 25], [90, 25], [112, 25], [124, 25]]) {
@@ -285,13 +285,13 @@ export function addLandmarks(ctx) {
     const dg = new THREE.Group(); dg.position.copy(A); dg.rotation.y = yaw; g.add(dg);
     add(dg, new THREE.BoxGeometry(23, 1.6, len), deckM, 0, 0, len / 2 - 10);
     for (const sx of [-1, 1]) add(dg, new THREE.BoxGeometry(0.8, 2.6, len), steel, sx * 11.4, 0.2, len / 2 - 10);
-    const lampM = new THREE.MeshBasicMaterial({ color: 0xcfe6ff, toneMapped: false });
-    const white = new THREE.MeshBasicMaterial({ color: 0xeaf4ff, toneMapped: false });
+    const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xcfe6ff).multiplyScalar(1.8), toneMapped: false });
+    const white = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xd8ecff).multiplyScalar(2.0), toneMapped: false });
     const leds = [];
     for (const tz of [150, 560]) {
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(dg, new THREE.BoxGeometry(3.4, 105, 3.4), steel, sx * 9.2, 46, tz + sz * 4.5);
       for (const [y, w] of [[36, 21], [62, 21], [86, 21], [98, 21]]) { add(dg, new THREE.BoxGeometry(w, 2.2, 2.4), steel, 0, y, tz - 4.5 + 9); add(dg, new THREE.BoxGeometry(w, 2.2, 2.4), steel, 0, y, tz); }
-      for (const sx of [-1, 1]) { const bc = add(dg, new THREE.SphereGeometry(0.8, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }), sx * 9.2, 101, tz); beacons.push({ mesh: bc, rate: 0.75, phase: tz * 0.02 }); }
+      for (const sx of [-1, 1]) { const bc = add(dg, new THREE.SphereGeometry(0.8, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2a2a).multiplyScalar(2.2), toneMapped: false }), sx * 9.2, 101, tz); beacons.push({ mesh: bc, rate: 0.75, phase: tz * 0.02 }); }
     }
     // cables and the LED light sculpture
     const ropeM = mat({ color: 0x7d848c, roughness: 0.5, metalness: 0.6 });
@@ -323,7 +323,7 @@ export function addLandmarks(ctx) {
     const maroon = mat({ color: 0x7a1c22, roughness: 0.45, metalness: 0.35, envMapIntensity: 0.9 });
     const cream = mat({ color: 0xe8dfc4, roughness: 0.5, metalness: 0.1 });
     const roofM = mat({ color: 0x2a2622, roughness: 0.8 });
-    const winM = new THREE.MeshBasicMaterial({ color: 0xffd898, toneMapped: false });
+    const winM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc878).multiplyScalar(1.5), toneMapped: false });
     const lampM = new THREE.MeshBasicMaterial({ color: 0xfff2cc, toneMapped: false });
     add(g, new THREE.BoxGeometry(2.7, 1.0, 8.2), maroon, 0, 1.05, 0);
     add(g, new THREE.BoxGeometry(2.5, 1.5, 7.4), cream, 0, 2.3, 0);

@@ -1,4 +1,4 @@
-// SF Underground - player car: visuals, physics, nitro, sparks and crash feedback.
+import { buildCar, disposeCar } from './car.js';// SF Underground - player car: visuals, physics, nitro, sparks and crash feedback.
 import * as THREE from './three.js';
 import * as D from './data.js';
 import { $, clamp, save, audio, world } from './main.js';
@@ -44,11 +44,11 @@ export class Sparks {
 
 export function attachHeadlights(group) {
   for (const sx of [-0.62, 0.62]) {
-    const sp = new THREE.SpotLight(0xfff1d6, 1100, 95, 0.52, 0.72, 1.15);
+    const sp = new THREE.SpotLight(0xfff1d6, 650, 90, 0.5, 0.8, 1.15);
     sp.position.set(sx, 0.82, 2.2); sp.target.position.set(sx * 0.6, -2.2, 26);
     group.add(sp); group.add(sp.target);
   }
-  const fill = new THREE.PointLight(0x9fc4ff, 10, 9, 2); fill.position.set(0, 1.4, 0); group.add(fill);
+  const fill = new THREE.PointLight(0x9fc4ff, 4, 8, 2); fill.position.set(0, 1.4, 0); group.add(fill);
 }
 
 export function ensurePlayerVisual(force = false) {
@@ -57,7 +57,7 @@ export function ensurePlayerVisual(force = false) {
   playerVisSignature = sig;
   if (player.vis) { world.scene.remove(player.vis.group); disposeCar(player.vis.group); }
   const carDef = D.CAR_BY_ID[save.carId];
-  const vis = buildCarLocal(carDef, save.cars[save.carId].mods);
+  const vis = buildCar(carDef, save.cars[save.carId].mods);
   vis.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
   attachHeadlights(vis.group);
   world.scene.add(vis.group);
@@ -65,7 +65,7 @@ export function ensurePlayerVisual(force = false) {
   player.stats = D.computeStats(carDef, save.cars[save.carId].mods);
   player.charge = 1; player.boosting = false;
 }
-import { buildCar as buildCarLocal } from './car.js';
+
 
 export function applyUpgradeRefresh() {
   const carDef = D.CAR_BY_ID[save.carId];

@@ -10,37 +10,37 @@ export const CARS = [
   {
     id: 'kite', name: 'KITE HATCH', klass: 'Starter Tuner', style: 'hatch', price: 0,
     blurb: 'Light, eager, cheap to feed. Every legend starts somewhere.',
-    stats: { top: 170, accel: 6.6, handling: 7.4 },
+    stats: { top: 205, accel: 9.2, handling: 7.7 },
     defaultPaint: '#e8ecf2',
   },
   {
     id: 'kaze', name: 'KAZE GT', klass: 'JDM Coupe', style: 'coupe', price: 14500,
     blurb: 'Turbo coupe with a cult following in the Sunset.',
-    stats: { top: 200, accel: 7.5, handling: 8.1 },
+    stats: { top: 240, accel: 10.8, handling: 8.5 },
     defaultPaint: '#1550e8',
   },
   {
     id: 'bayline', name: 'BAYLINE 240', klass: 'West Coast Fastback', style: 'fastback', price: 26000,
     blurb: 'Long hood, rear drive, and a soundtrack of its own.',
-    stats: { top: 218, accel: 8.1, handling: 8.3 },
+    stats: { top: 262, accel: 11.8, handling: 8.7 },
     defaultPaint: '#ffb400',
   },
   {
     id: 'aurelia', name: 'AURELIA RS', klass: 'Euro AWD', style: 'sedan', price: 39000,
     blurb: 'All-wheel grip and a quiet, brutal launch.',
-    stats: { top: 238, accel: 9.0, handling: 9.3 },
+    stats: { top: 286, accel: 12.8, handling: 9.7 },
     defaultPaint: '#7c8794',
   },
   {
     id: 'vortex', name: 'VORTEX V8', klass: 'Muscle', style: 'muscle', price: 56000,
     blurb: 'Eight cylinders. Zero apologies. Burnouts included.',
-    stats: { top: 256, accel: 9.7, handling: 8.5 },
+    stats: { top: 308, accel: 14.0, handling: 8.9 },
     defaultPaint: '#d3121f',
   },
   {
     id: 'phantom', name: 'PHANTOM X', klass: 'Hyper', style: 'super', price: 98000,
     blurb: 'The top of the food chain. Twin turbo, wide, mean.',
-    stats: { top: 294, accel: 11.3, handling: 10.3 },
+    stats: { top: 350, accel: 16.0, handling: 10.7 },
     defaultPaint: '#0b0d12',
   },
 ];
@@ -88,31 +88,31 @@ export const MOD_CATS = [
   {
     key: 'engine', label: 'Engine', options: [
       { id: 0, name: 'Stock', cost: 0, top: 0, acc: 0 },
-      { id: 1, name: 'Stage 1', cost: 1600, top: 8, acc: 0.5 },
-      { id: 2, name: 'Stage 2', cost: 3400, top: 15, acc: 1.0, req: 250 },
-      { id: 3, name: 'Stage 3', cost: 6800, top: 24, acc: 1.6, req: 600 },
+      { id: 1, name: 'Stage 1', cost: 1600, top: 12, acc: 0.9 },
+      { id: 2, name: 'Stage 2', cost: 3400, top: 22, acc: 1.8, req: 250 },
+      { id: 3, name: 'Stage 3', cost: 6800, top: 34, acc: 2.8, req: 600 },
     ],
   },
   {
     key: 'turbo', label: 'Turbo', options: [
       { id: 0, name: 'None', cost: 0, top: 0, acc: 0 },
-      { id: 1, name: 'Single Turbo', cost: 2600, top: 8, acc: 0.8 },
-      { id: 2, name: 'Big Turbo', cost: 5600, top: 15, acc: 1.5, req: 450, needs: { engine: 2 } },
+      { id: 1, name: 'Single Turbo', cost: 2600, top: 12, acc: 1.3 },
+      { id: 2, name: 'Big Turbo', cost: 5600, top: 22, acc: 2.5, req: 450, needs: { engine: 2 } },
     ],
   },
   {
     key: 'nitrous', label: 'Nitrous', options: [
       { id: 0, name: 'Street Boost', cost: 0, boost: 0, time: 0 },
-      { id: 1, name: '50 Shot', cost: 1200, boost: 0.14, time: 0.6 },
-      { id: 2, name: '100 Shot', cost: 2400, boost: 0.28, time: 1.1, req: 200 },
-      { id: 3, name: '150 Shot', cost: 4200, boost: 0.44, time: 1.7, req: 500, needs: { engine: 2 } },
+      { id: 1, name: '50 Shot', cost: 1200, boost: 0.2, time: 0.8 },
+      { id: 2, name: '100 Shot', cost: 2400, boost: 0.36, time: 1.4, req: 200 },
+      { id: 3, name: '150 Shot', cost: 4200, boost: 0.55, time: 2.1, req: 500, needs: { engine: 2 } },
     ],
   },
   {
     key: 'exhaust', label: 'Exhaust', options: [
       { id: 0, name: 'Stock', cost: 0, top: 0, acc: 0 },
-      { id: 1, name: 'Sport', cost: 650, top: 2, acc: 0.35 },
-      { id: 2, name: 'Titanium', cost: 1500, top: 4, acc: 0.7, req: 150 },
+      { id: 1, name: 'Sport', cost: 650, top: 4, acc: 0.5 },
+      { id: 2, name: 'Titanium', cost: 1500, top: 7, acc: 1.0, req: 150 },
     ],
   },
   {
@@ -126,9 +126,9 @@ export const MOD_CATS = [
   {
     key: 'spoiler', label: 'Spoiler', options: [
       { id: 0, name: 'None', cost: 0, hnd: 0, top: 0 },
-      { id: 1, name: 'Ducktail', cost: 500, hnd: 0.25, top: 0 },
-      { id: 2, name: 'Street Wing', cost: 1000, hnd: 0.45, top: 2 },
-      { id: 3, name: 'GT Wing', cost: 1900, hnd: 0.7, top: 4, req: 150 },
+      { id: 1, name: 'Ducktail', cost: 500, hnd: 0.3, top: 0 },
+      { id: 2, name: 'Street Wing', cost: 1000, hnd: 0.5, top: 3 },
+      { id: 3, name: 'GT Wing', cost: 1900, hnd: 0.8, top: 6, req: 150 },
     ],
   },
   {
@@ -163,11 +163,11 @@ export function paintOf(mods) {
 
 export function computeStats(car, mods) {
   let top = car.stats.top, acc = car.stats.accel, hnd = car.stats.handling;
-  let boost = 0.0, time = 1.8;
+  let boost = 0.1, time = 2.2;
   for (const cat of MOD_CATS) {
     const opt = cat.options.find((o) => o.id === mods[cat.key]) || cat.options[0];
     top += opt.top || 0; acc += opt.acc || 0; hnd += opt.hnd || 0;
-    if (cat.key === 'nitrous') { boost = opt.boost || 0; time = 1.8 + (opt.time || 0); }
+    if (cat.key === 'nitrous') { boost = 0.1 + (opt.boost || 0); time = 2.2 + (opt.time || 0); }
   }
   return {
     topSpeed: Math.round(top), accel: +acc.toFixed(2), handling: +hnd.toFixed(2),
@@ -212,7 +212,7 @@ export const ROUTES = {
 export const SPRINTS = [
   {
     id: 'spr_embarcadero', name: 'Embarcadero Run', route: 'embarcadero_run',
-    desc: 'Waterfront sweep under the Bay Bridge lights.', prize: 2200, respect: 110,
+    desc: 'Waterfront sweep under the Bay Bridge lights.', prize: 3000, respect: 110,
     ai: [
       { name: 'Vega', car: 'kaze', f: 0.845, paint: '#00e5ff' },
       { name: 'Rico', car: 'bayline', f: 0.885, paint: '#ffb400' },
@@ -221,7 +221,7 @@ export const SPRINTS = [
   },
   {
     id: 'spr_chinatown', name: 'Chinatown Sprint', route: 'chinatown_sprint',
-    desc: 'Through the Dragon Gate, downhill to the Bay.', prize: 2900, respect: 140,
+    desc: 'Through the Dragon Gate, downhill to the Bay.', prize: 4200, respect: 140,
     ai: [
       { name: 'Suki', car: 'kaze', f: 0.875, paint: '#b6ff1a' },
       { name: 'Onyx', car: 'vortex', f: 0.92, paint: '#8a5cff' },
@@ -229,7 +229,7 @@ export const SPRINTS = [
   },
   {
     id: 'spr_market', name: 'Market Street Burn', route: 'market_burn',
-    desc: 'Diagonal dash to the Ferry Building.', prize: 3600, respect: 170,
+    desc: 'Diagonal dash to the Ferry Building.', prize: 5200, respect: 170,
     ai: [
       { name: 'Mara', car: 'bayline', f: 0.88, paint: '#35d6a4' },
       { name: 'Tito', car: 'aurelia', f: 0.92, paint: '#ff5e3a' },
@@ -238,7 +238,7 @@ export const SPRINTS = [
   },
   {
     id: 'spr_lombard', name: 'Lombard to the Bay', route: 'lombard_bay',
-    desc: 'Crooked curves on Russian Hill, then the waterfront.', prize: 4800, respect: 220,
+    desc: 'Crooked curves on Russian Hill, then the waterfront.', prize: 7000, respect: 220,
     ai: [
       { name: 'Kiko', car: 'aurelia', f: 0.9, paint: '#3ea6ff' },
       { name: 'Dex', car: 'vortex', f: 0.94, paint: '#ff1f4b' },
@@ -250,7 +250,7 @@ export const SPRINTS = [
 export const CHECKPOINTS = [
   {
     id: 'cp_bay', name: 'Bay to Breakers', route: 'bay_to_breakers',
-    desc: 'Beat the clock. Every gate you clear adds time.', prize: 3400, respect: 200,
+    desc: 'Beat the clock. Every gate you clear adds time.', prize: 4800, respect: 200,
     startTime: 28, bonus: 6.5,
   },
 ];
@@ -258,31 +258,31 @@ export const CHECKPOINTS = [
 export const RIVALS = [
   {
     id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'KAZE GT',
-    f: 0.865, route: 'golden_gate_dash', prize: 2400, respect: 160, paint: '#ff5a1f',
+    f: 0.86, route: 'golden_gate_dash', prize: 3200, respect: 160, paint: '#ff5a1f',
     quote: "Fog's thick tonight. Try to keep up.",
     look: { paint: '#ff5a1f', finish: 1, rims: 1, spoiler: 2, kit: 1, neon: 'amber', tint: 2, exhaust: 1 },
   },
   {
     id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'AURELIA RS',
-    f: 0.9, route: 'nob_hill_nights', prize: 3800, respect: 230, paint: '#20e3ff',
+    f: 0.89, route: 'nob_hill_nights', prize: 5200, respect: 230, paint: '#20e3ff',
     quote: "Nob Hill eats brakes. Hope yours are fresh.",
     look: { paint: '#3ea6ff', finish: 1, rims: 2, spoiler: 1, kit: 1, neon: 'cyan', tint: 2, exhaust: 2 },
   },
   {
     id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'VORTEX V8',
-    f: 0.945, route: 'russian_hill_riot', prize: 6000, respect: 340, paint: '#b312ff',
+    f: 0.93, route: 'russian_hill_riot', prize: 8500, respect: 340, paint: '#b312ff',
     quote: "Eight cylinders, no manners. Move.",
     look: { paint: '#7b2cff', finish: 0, rims: 2, spoiler: 3, kit: 2, neon: 'magenta', tint: 3, exhaust: 2 },
   },
   {
     id: 'nadia', name: 'Nadia Volkov', crew: 'Bayline Syndicate', car: 'phantom', carName: 'PHANTOM X',
-    f: 0.985, route: 'market_mayhem', prize: 10000, respect: 500, paint: '#ffe600',
+    f: 0.97, route: 'market_mayhem', prize: 14000, respect: 500, paint: '#ffe600',
     quote: "Market Street is mine after midnight.",
     look: { paint: '#b6ff1a', finish: 1, rims: 3, spoiler: 3, kit: 2, neon: 'lime', tint: 3, exhaust: 2 },
   },
   {
     id: 'kingpin', name: 'KINGPIN', crew: 'The Underground', car: 'phantom', carName: 'PHANTOM X',
-    f: 1.03, route: 'bay_bridge_finale', prize: 18000, respect: 750, paint: '#ff1f4b',
+    f: 1.01, route: 'bay_bridge_finale', prize: 25000, respect: 750, paint: '#ff1f4b',
     quote: "You want the crown? Come take it off my bumper.",
     look: { paint: '#d3121f', finish: 3, rims: 3, spoiler: 3, kit: 2, neon: 'red', tint: 3, exhaust: 2 },
   },

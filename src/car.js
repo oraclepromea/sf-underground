@@ -1,6 +1,5 @@
-// SF Underground - procedural car builder: smooth curved bodies, clearcoat paint, detailed wheels, lights, neon.
 import * as THREE from './three.js';
-import { PAINTS, FINISHES } from './data.js';
+import { PAINTS, FINISHES, NEON_COLORS } from './data.js';
 
 // Style table: L length, W width, wb wheelbase, wr wheel radius, tw tire width, roof height, belt = window line height (metres).
 const STYLES = {
@@ -94,9 +93,9 @@ function glowTexture() {
   glowTex = new THREE.CanvasTexture(c); return glowTex;
 }
 
-function buildWheels(g, s, W, mods, mats, geos, paint) {
+function buildWheels(g, s, W, BW, mods, mats, geos, paint) {
   const rimR = s.wr * (mods.rims === 2 ? 0.64 : 0.7), tw = s.tw;
-  const tireGeo = geos[geos.push(new THREE.CylinderGeometry(s.wr, s.wr, tw, 26, 1)) - 1];
+  const tireGeo = geos[geos.push(new THREE.CylinderGeometry(s.wr, s.wr, tw, 28, 1)) - 1];
   const tireMat = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x0c0d10, metalness: 0.05, roughness: 0.86 })) - 1];
   const rimMat = mats[mats.push(new THREE.MeshStandardMaterial({ map: rimTexture(mods.rims | 0), metalness: 0.82, roughness: 0.26, envMapIntensity: 1.5 })) - 1];
   const barrelMat = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x30343c, metalness: 0.9, roughness: 0.3 })) - 1];
@@ -116,8 +115,8 @@ function buildWheels(g, s, W, mods, mats, geos, paint) {
       spin.add(face);
     }
     // fender arch flare
-    const arch = new THREE.Mesh(geos[geos.push(new THREE.TorusGeometry(s.wr + 0.09, 0.075, 8, 22, Math.PI)) - 1], paint);
-    arch.rotation.y = Math.PI / 2; arch.position.set(sx * (W / 2 - 0.03), s.wr + 0.03, sz * zw); g.add(arch);
+    const arch = new THREE.Mesh(geos[geos.push(new THREE.TorusGeometry(s.wr + 0.12, 0.095, 9, 24, Math.PI)) - 1], paint);
+    arch.rotation.y = Math.PI / 2; arch.position.set(sx * (BW / 2 + 0.04), s.wr + 0.02, sz * zw); g.add(arch);
     spins.push(spin); if (sz > 0) steers.push(pivot);
   }
   return { spin: spins, steer: steers };
@@ -126,42 +125,43 @@ function buildWheels(g, s, W, mods, mats, geos, paint) {
 export function buildCar(carDef, mods) {
   const s = STYLES[carDef.style] || STYLES.coupe, P = profile(carDef.style || 'coupe'), hl = s.L / 2;
   const W = s.W * (mods.kit >= 2 ? 1.07 : mods.kit >= 1 ? 1.03 : 1);
+  const BW = W - 0.3; // body shell is narrower than the track, so the wheels and arches show
   const g = new THREE.Group(), mats = [], geos = [];
   const paintHex = (PAINTS.find((p) => p.id === mods.paint) || PAINTS[1]).hex;
   const fin = FINISHES[mods.finish | 0] || FINISHES[0];
-  const paint = mats[mats.push(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(paintHex), metalness: fin.metal, roughness: fin.rough, clearcoat: fin.clear, clearcoatRoughness: 0.055, envMapIntensity: 1.5 })) - 1];
+  const paint = mats[mats.push(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(paintHex), metalness: fin.metal, roughness: fin.rough, clearcoat: fin.clear, clearcoatRoughness: 0.08, envMapIntensity: 0.9 })) - 1];
   const dark = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x0b0d11, metalness: 0.4, roughness: 0.5, envMapIntensity: 0.9 })) - 1];
   const carbon = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x14171d, metalness: 0.65, roughness: 0.3, envMapIntensity: 1.2 })) - 1];
   const chrome = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 1.0, roughness: 0.1, envMapIntensity: 1.9 })) - 1];
-  const glass = mats[mats.push(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0x050a14), metalness: 0.5, roughness: 0.04, transparent: true, opacity: [0.3, 0.46, 0.68, 0.86][mods.tint | 0] ?? 0.46, envMapIntensity: 2.6, clearcoat: 1, clearcoatRoughness: 0.02, side: THREE.DoubleSide })) - 1];
-  const tailMat = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x2a0004, emissive: new THREE.Color(0xff1222), emissiveIntensity: 1.5, roughness: 0.25 })) - 1];
-  const headMat = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xdaf0ff), emissiveIntensity: 3.4, roughness: 0.15 })) - 1];
+  const glass = mats[mats.push(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0x050a14), metalness: 0.5, roughness: 0.04, transparent: true, opacity: [0.5, 0.66, 0.82, 0.92][mods.tint | 0] ?? 0.66, envMapIntensity: 1.0, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide })) - 1];
+  const tailMat = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x2a0004, emissive: new THREE.Color(0xff1222), emissiveIntensity: 0.55, roughness: 0.25 })) - 1];
+  const headMat = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xdaf0ff), emissiveIntensity: 1.5, roughness: 0.15 })) - 1];
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
   // shell
-  add(extrude(P.lower, W, 0.085, 0.11, hl), paint, 0, 0, 0);
-  add(extrude(P.cabin, W * 0.85, 0.055, 0.06, hl), glass, 0, 0, 0);
-  add(extrude(P.roof, W * 0.73, 0.045, 0.05, hl), paint, 0, 0.005, 0);
+  add(extrude(P.lower, BW, 0.1, 0.1, hl), paint, 0, 0, 0);
+  add(extrude(P.cabin, BW * 0.86, 0.06, 0.06, hl), glass, 0, 0, 0);
+  add(extrude(P.roof, BW * 0.68, 0.055, 0.05, hl), paint, 0, 0.012, 0);
 
   // chassis trim
-  add(box(W * 0.95, 0.05, 0.36), carbon, 0, 0.185, hl - 0.08 + (mods.kit ? 0.06 : 0));
-  add(box(W * 0.86, 0.07, 0.3), dark, 0, 0.195, -hl + 0.08);
-  for (const sx of [-1, 1]) add(box(0.075, 0.085, s.wb * 0.92), carbon, sx * (W / 2 - 0.015), 0.225, 0);
+  add(box(BW * 1.02, 0.05, 0.36), carbon, 0, 0.185, hl - 0.08 + (mods.kit ? 0.06 : 0));
+  add(box(BW * 0.94, 0.07, 0.3), dark, 0, 0.195, -hl + 0.08);
+  for (const sx of [-1, 1]) add(box(0.075, 0.085, s.wb * 0.92), carbon, sx * (BW / 2 - 0.01), 0.225, 0);
 
   // face
   const ny = P.nose;
-  add(box(W * 0.5, 0.15, 0.06), dark, 0, ny - 0.045, hl - 0.015);
-  add(box(W * 0.54, 0.022, 0.03), chrome, 0, ny + 0.055, hl - 0.006);
+  add(box(BW * 0.52, 0.15, 0.06), dark, 0, ny - 0.045, hl - 0.015);
+  add(box(BW * 0.56, 0.022, 0.03), chrome, 0, ny + 0.055, hl - 0.006);
   for (const sx of [-1, 1]) {
-    add(box(0.34, 0.075, 0.06), headMat, sx * (W / 2 - 0.34), ny + 0.135, hl - 0.035, 0, -sx * 0.2);
-    add(box(0.36, 0.012, 0.065), headMat, sx * (W / 2 - 0.34), ny + 0.085, hl - 0.02, 0, -sx * 0.2);
-    add(box(0.15, 0.07, 0.1), paint, sx * (W / 2 + 0.085), s.belt + 0.05, P.wsBase - 0.16);
+    add(box(0.3, 0.07, 0.06), headMat, sx * (BW / 2 - 0.24), ny + 0.13, hl - 0.06, 0, -sx * 0.24);
+    add(box(0.32, 0.012, 0.065), headMat, sx * (BW / 2 - 0.24), ny + 0.08, hl - 0.045, 0, -sx * 0.24);
+    add(box(0.16, 0.075, 0.11), paint, sx * (BW / 2 + 0.1), s.belt + 0.05, P.wsBase - 0.2);
   }
   // rear lamps
-  add(box(W * 0.8, 0.065, 0.05), tailMat, 0, P.deck - 0.17, -hl + 0.015);
-  for (const sx of [-1, 1]) add(box(0.22, 0.13, 0.055), tailMat, sx * (W / 2 - 0.2), P.deck - 0.15, -hl + 0.03);
-  add(box(0.46, 0.1, 0.03), chrome, 0, P.deck - 0.33, -hl + 0.0);
+  add(box(BW * 0.84, 0.06, 0.05), tailMat, 0, P.deck - 0.17, -hl + 0.035);
+  for (const sx of [-1, 1]) add(box(0.2, 0.11, 0.055), tailMat, sx * (BW / 2 - 0.16), P.deck - 0.15, -hl + 0.05);
+  add(box(0.46, 0.09, 0.03), chrome, 0, 0.42, -hl + 0.1);
 
   // hood scoop for turbo cars
   if (mods.turbo >= 1) add(box(0.44, 0.07, 0.56), dark, 0, P.hood + 0.035, hl * 0.56, 0.05);
@@ -200,20 +200,21 @@ export function buildCar(carDef, mods) {
   // neon underglow
   let neonLight = null;
   if (mods.neon) {
-    const col = new THREE.Color(mods.neon);
+    const nhex = String(mods.neon).startsWith('#') ? mods.neon : ((NEON_COLORS.find((n) => n.id === mods.neon) || NEON_COLORS[0]).hex);
+    const col = new THREE.Color(nhex);
     const nb = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
     for (const sx of [-1, 1]) add(box(0.05, 0.04, s.L * 0.7), nb, sx * (W / 2 - 0.24), 0.215, 0);
     for (const sz of [-1, 1]) add(box(W * 0.66, 0.04, 0.05), nb, 0, 0.215, sz * (hl - 0.34));
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.5, s.L * 1.35), new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.5, s.L * 1.35), new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
     neonLight = new THREE.PointLight(col, 7, 7, 2); neonLight.position.set(0, 0.28, 0); g.add(neonLight);
   }
 
-  const wheels = buildWheels(g, s, W, mods, mats, geos, paint);
+  const wheels = buildWheels(g, s, W, BW, mods, mats, geos, paint);
   g.userData = { mats, geos, shared: false, tailMat, headMat };
   return {
     group: g, wheels, flames, dims: { wheelR: s.wr, L: s.L, W, halfW: W / 2, halfL: hl }, tailMat, headMat, paintMat: paint, neonLight,
-    setBrake(on) { tailMat.emissiveIntensity = on ? 3.8 : 1.5; },
+    setBrake(on) { tailMat.emissiveIntensity = on ? 1.9 : 0.55; },
     setBoostFx(on) { /* flames are toggled through flames[] by the game loop */ },
   };
 }
@@ -227,24 +228,24 @@ function sMat(key, make) { return shared.mats[key] || (shared.mats[key] = make()
 export function buildTrafficCar(colorIdx, kind = 0) {
   const style = kind === 1 ? 'hatch' : ['sedan', 'coupe', 'hatch'][colorIdx % 3];
   const s = STYLES[style], P = profile(style), hl = s.L / 2, W = s.W;
-  const g = new THREE.Group();
+  const g = new THREE.Group(); const BW = W - 0.26;
   const bodyMat = sMat('paint' + (colorIdx % T_COLORS.length), () => new THREE.MeshStandardMaterial({ color: new THREE.Color(T_COLORS[colorIdx % T_COLORS.length]), metalness: 0.55, roughness: 0.34, envMapIntensity: 1.2 }));
   const darkMat = sMat('dark', () => new THREE.MeshStandardMaterial({ color: 0x0c0e12, metalness: 0.4, roughness: 0.55 }));
   const glassMat = sMat('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x060b14, metalness: 0.5, roughness: 0.06, transparent: true, opacity: 0.62, envMapIntensity: 2.0, clearcoat: 1 }));
-  const tailMat = sMat('tail', () => new THREE.MeshStandardMaterial({ color: 0x2a0004, emissive: new THREE.Color(0xff1222), emissiveIntensity: 1.4 }));
-  const headMat = sMat('head', () => new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xfff2d8), emissiveIntensity: 2.6 }));
+  const tailMat = sMat('tail', () => new THREE.MeshStandardMaterial({ color: 0x2a0004, emissive: new THREE.Color(0xff1222), emissiveIntensity: 0.6 }));
+  const headMat = sMat('head', () => new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xfff2d8), emissiveIntensity: 1.5 }));
   const tireMat = sMat('tire', () => new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.9 }));
   const rimMat = sMat('rim', () => new THREE.MeshStandardMaterial({ color: 0x9aa3b0, metalness: 0.85, roughness: 0.3, envMapIntensity: 1.3 }));
   const add = (geo, mat, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.y = ry; g.add(m); return m; };
-  add(sGeo(style + 'body', () => extrude(P.lower, W, 0.085, 0.11, hl)), bodyMat, 0, 0, 0);
-  add(sGeo(style + 'cab', () => extrude(P.cabin, W * 0.85, 0.055, 0.06, hl)), glassMat, 0, 0, 0);
-  add(sGeo(style + 'roof', () => extrude(P.roof, W * 0.73, 0.045, 0.05, hl)), bodyMat, 0, 0.005, 0);
+  add(sGeo(style + 'body', () => extrude(P.lower, BW, 0.1, 0.1, hl)), bodyMat, 0, 0, 0);
+  add(sGeo(style + 'cab', () => extrude(P.cabin, BW * 0.86, 0.06, 0.06, hl)), glassMat, 0, 0, 0);
+  add(sGeo(style + 'roof', () => extrude(P.roof, BW * 0.68, 0.055, 0.05, hl)), bodyMat, 0, 0.012, 0);
   add(sGeo('bumpF', () => new THREE.BoxGeometry(W * 0.9, 0.14, 0.12)), darkMat, 0, P.nose - 0.06, hl - 0.03);
   add(sGeo('bumpR', () => new THREE.BoxGeometry(W * 0.9, 0.14, 0.12)), darkMat, 0, 0.36, -hl + 0.03);
   for (const sx of [-1, 1]) {
     add(sGeo('hlight', () => new THREE.BoxGeometry(0.32, 0.075, 0.06)), headMat, sx * (W / 2 - 0.34), P.nose + 0.145, hl - 0.04, 0, -sx * 0.2);
     add(sGeo('tlight', () => new THREE.BoxGeometry(0.26, 0.1, 0.06)), tailMat, sx * (W / 2 - 0.24), P.deck - 0.16, -hl + 0.03);
-    add(sGeo(st.size ? '' : 'arch', () => null), bodyMat, 0, 0, 0);
+
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     add(sGeo(style + 'tire', () => { const m = new THREE.CylinderGeometry(s.wr, s.wr, s.tw, 16, 1); m.rotateZ(Math.PI / 2); return m; }), tireMat, sx * (W / 2 - s.tw / 2 + 0.03), s.wr, sz * s.wb / 2);
