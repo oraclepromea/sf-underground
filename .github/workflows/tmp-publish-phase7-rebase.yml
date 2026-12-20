@@ -1,0 +1,35 @@
+name: Publish phase-7-rebase
+on:
+  push:
+    branches: [tmp-publish-phase7-rebase]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Merge phase-7-story and apply polish
+        run: |
+          cp scripts/tmp-resolve-phase7.mjs /tmp/resolve7.mjs
+          cp scripts/tmp-polish-phase7.mjs /tmp/polish7.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B phase-7-rebase 6533cb404368e97e88b85635f305d904e36a9fa5
+          git merge --no-commit --no-ff origin/phase-7-story || true
+          node /tmp/resolve7.mjs
+          ! grep -n "<<<<<<<\\|>>>>>>>" index.html src/main.js
+          npm ci
+          npm run build
+          git add index.html src/main.js game.js
+          git commit --no-edit
+          node /tmp/polish7.mjs
+          git add css/style.css src/racecards.js
+          git commit -m "Phase 7 polish: race-select active tab contrast, mobile audio chips clear of events list, boss cover subline"
+          git log --oneline -3
+          git push origin phase-7-rebase
