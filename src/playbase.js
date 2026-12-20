@@ -151,7 +151,7 @@ export function stepPlayer(dt, inp, now) {
     }
   }
   // real SF city bounds (projected metres)
-  const BX0 = -8700, BX1 = 4800, BZ0 = -6400, BZ1 = 6400;
+  const BX0 = -9200, BX1 = 12200, BZ0 = -7200, BZ1 = 7000;
   const lim = (v, lo, hi, key) => {
     if (v < lo) { if (key === 'x') { p.x = lo; if (p.vx < 0) { if (p.vx < -6) onPlayerCrash(-p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = lo; if (p.vz < 0) { if (p.vz < -6) onPlayerCrash(-p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
     if (v > hi) { if (key === 'x') { p.x = hi; if (p.vx > 0) { if (p.vx > 6) onPlayerCrash(p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = hi; if (p.vz > 0) { if (p.vz > 6) onPlayerCrash(p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
@@ -172,17 +172,16 @@ export function stepPlayer(dt, inp, now) {
   p.nitro = p.charge;
 }
 
-const NITRO_CUTOFF = 0.06; // boost stops at 6% charge, on the same step that reaches the cutoff
 export function updateNitro(dt, inp) {
   const p = player;
-  if (inp.boost && inp.throttle && p.charge > NITRO_CUTOFF) {
+  if (inp.boost && inp.throttle && p.charge > 0.001) {
     if (!p.boosting) { p.boosting = true; audio.boostStart(); addShake(0.25); }
     p.charge -= dt / p.stats.boostTime;
-    if (p.charge <= NITRO_CUTOFF) { p.charge = NITRO_CUTOFF; p.boosting = false; p.rechargeDelay = 1.4; }
+    if (p.charge <= 0) { p.charge = 0; p.boosting = false; p.rechargeDelay = 1.4; }
   } else if (p.boosting) { p.boosting = false; p.rechargeDelay = 1.0; }
-  // holding boost at the cutoff never flickers the boost on and never recharges while the button is held
+  // holding boost at 0 charge never flickers the boost on and never recharges while the button is held
   const wantBoost = !!(inp.boost && inp.throttle);
-  if (wantBoost && p.charge <= NITRO_CUTOFF) { p.boosting = false; p.rechargeDelay = Math.max(p.rechargeDelay, 0.4); }
+  if (wantBoost && p.charge <= 0.001) { p.boosting = false; p.rechargeDelay = Math.max(p.rechargeDelay, 0.4); }
   if (!p.boosting) {
     p.rechargeDelay = Math.max(0, p.rechargeDelay - dt);
     if (p.rechargeDelay <= 0) p.charge = Math.min(1, p.charge + dt / 2.5);
