@@ -1,5 +1,6 @@
 import * as THREE from './three.js';
 import { PAINTS, FINISHES, NEON_COLORS } from './data.js';
+import { modelSpec, getModel, preloadModels } from './carmodels.js';
 
 // Style table: L length, W width, wb wheelbase, wr wheel radius, tw tire width, roof height, belt = window line height (metres).
 const STYLES = {
@@ -128,7 +129,7 @@ function buildWheels(g, s, W, BW, mods, mats, geos, paint) {
   return { spin: spins, steer: steers };
 }
 
-export function buildCar(carDef, mods) {
+function buildProceduralCar(carDef, mods) {
   const s = STYLES[carDef.style] || STYLES.coupe, P = profile(carDef.style || 'coupe'), hl = s.L / 2;
   const W = s.W * (mods.kit >= 2 ? 1.07 : mods.kit >= 1 ? 1.03 : 1);
   const BW = W - 0.3; // body shell is narrower than the track, so the wheels and arches show
@@ -268,6 +269,259 @@ export function buildCar(carDef, mods) {
   };
 }
 
+// ---------------------------------------------------------------- GLB car models (real models, with procedural fallback)
+const matMatch = (list, name) => !!list && list.some((p) => (p.endsWith('_') ? name.startsWith(p) : name === p));
+const RIM_COLORS = [
+  { color: 0xc6ccd5, roughness: 0.3 },  // stock silver
+  { color: 0x444a54, roughness: 0.34 }, // gunmetal
+  { color: 0xeef2f7, roughness: 0.08 }, // polished chrome
+];
+// THREE core classes that src/three.js does not list by name: take them straight from the vendor bundle global.
+const _T = globalThis.SFU_THREE || {};
+const Box3 = _T.Box3, Raycaster = _T.Raycaster, Vec3 = _T.Vector3;
+
+// Top surface height of the rear deck (where a spoiler sits), found by dropping rays on the model.
+function deckTopY(model, L) {
+  let best = 0;
+  const ray = new Raycaster(), down = new Vec3(0, -1, 0);
+  for (const f of [-0.46, -0.4, -0.34, -0.28, -0.22]) {
+    ray.set(new Vec3(0, 12, f * L), down);
+    const hit = ray.intersectObject(model, true)[0];
+    if (hit && hit.point.y > best && hit.point.y < 2.6) best = hit.point.y;
+  }
+  return best || 0.95;
+}
+// Body half width at sill height, found by rays from both sides.
+function bodyHalfW(model, y) {
+  let best = 0;
+  const ray = new Raycaster();
+  for (const sx of [1, -1]) {
+    ray.set(new Vec3(sx * 6, y, 0), new Vec3(-sx, 0, 0));
+    const hit = ray.intersectObject(model, true)[0];
+    if (hit) best = Math.max(best, Math.abs(hit.point.x));
+  }
+  return best || 0.9;
+}
+// Front-most and rear-most body point at height y (for splitter and diffuser placement).
+function bodyEndsZ(model, y) {
+  const ray = new Raycaster();
+  ray.set(new Vec3(0, y, 6), new Vec3(0, 0, -1));
+  let front = ray.intersectObject(model, true)[0];
+  ray.set(new Vec3(0, y, -6), new Vec3(0, 0, 1));
+  let rear = ray.intersectObject(model, true)[0];
+  return { frontZ: front ? front.point.z : 2.1, rearZ: rear ? rear.point.z : -2.1 };
+}
+
+// Build the visible GLB rig in group g and fill the shared result api (wheels, flames, dims, mats).
+function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
+  const isEV = carDef.eng === 'ev';
+  const L = spec.length || 4.4;
+  const paintHex = (PAINTS.find((p) => p.id === mods.paint) || PAINTS[1]).hex;
+  const fin = FINISHES[mods.finish | 0] || FINISHES[0];
+  const paint = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(paintHex), metalness: fin.metal, roughness: fin.rough, clearcoat: fin.clear, clearcoatRoughness: 0.06, envMapIntensity: 1.05 });
+  const carbon = new THREE.MeshStandardMaterial({ color: 0x14171d, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.1 });
+  const rimC = RIM_COLORS[mods.rims | 0] || RIM_COLORS[0];
+  const rimMat = new THREE.MeshStandardMaterial({ color: rimC.color, metalness: 1.0, roughness: rimC.roughness, envMapIntensity: 1.7 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0x050a14), metalness: 0.4, roughness: 0.04, transparent: true, opacity: [0.45, 0.66, 0.82, 0.93][mods.tint | 0] ?? 0.66, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, depthWrite: false });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x2a0004, emissive: new THREE.Color(0xff1222), emissiveIntensity: 0.6, roughness: 0.22, metalness: 0.2 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xdaf0ff), emissiveIntensity: 1.4, roughness: 0.12, metalness: 0.3 });
+  owned.push(paint, carbon, rimMat, glass, tailMat, headMat);
+
+  const model = template.clone(true);
+  // 1) triangle count per material name (the biggest Paint_* material is the body, small ones are stripes/roof accents)
+  const triByMat = {};
+  model.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const m = o.material, n = m.name || '';
+    const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    triByMat[n] = (triByMat[n] || 0) + t;
+  });
+  const M = spec.mats || {};
+  const paintNames = {};
+  const minPaint = spec.paintAll ? 0 : 8000; // small Paint_* parts are stripes/roof accents unless paintAll is set
+  for (const n of Object.keys(triByMat)) if (matMatch(M.paint, n) && triByMat[n] >= minPaint) paintNames[n] = 1;
+  if (!Object.keys(paintNames).length) for (const n of Object.keys(triByMat)) if (matMatch(M.paint, n)) paintNames[n] = 1;
+  // 2) assign instance materials, keep the rest of the model's own materials
+  model.traverse((o) => {
+    o.userData.tpl = true; // geometry belongs to the cached template: disposeCar must not dispose it
+    if (!o.isMesh || !o.material) return;
+    const m = o.material, n = m.name || '';
+    let rep = null;
+    if (paintNames[n]) rep = paint;
+    else if (matMatch(M.rim, n)) rep = rimMat;
+    else if (matMatch(M.glass, n)) rep = glass;
+    else if (matMatch(M.tail, n)) rep = tailMat;
+    else if (matMatch(M.head, n)) rep = headMat;
+    if (rep) o.material = rep;
+    o.castShadow = true; o.receiveShadow = false;
+  });
+
+  // 3) normalise: centre on X/Z, ground at y=0, length ~ spec.length
+  model.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(model);
+  const size = box.getSize(new Vec3());
+  const s = L / Math.max(0.1, size.z);
+  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+  const norm = new THREE.Group();
+  norm.scale.setScalar(s);
+  norm.position.set(-cx * s, -box.min.y * s, -cz * s);
+  norm.add(model);
+  g.add(norm);
+  g.updateMatrixWorld(true);
+  const Wfull = size.x * s, H = size.y * s;
+
+  // 4) wheels: steer pivot -> spin pivot -> original wheel node (world transform kept by attach)
+  const byName = {};
+  model.traverse((o) => { if (o.name) (byName[o.name] || (byName[o.name] = [])).push(o); });
+  const spins = [], steers = [];
+  const radii = [];
+  const rig = (names, steer) => {
+    for (const name of names || []) {
+      const node = byName[name] && byName[name][0];
+      if (!node) continue;
+      const wb = new Box3().setFromObject(node);
+      const c = wb.getCenter(new Vec3());
+      const ws = wb.getSize(new Vec3());
+      radii.push(Math.min(ws.y, ws.z) / 2);
+      const pivot = new THREE.Group();
+      pivot.position.copy(c);
+      g.add(pivot);
+      if (steer) {
+        const steerPivot = new THREE.Group();
+        pivot.add(steerPivot);
+        g.updateMatrixWorld(true);
+        steerPivot.attach(node);
+        steers.push(steerPivot); spins.push(pivot);
+      } else {
+        g.updateMatrixWorld(true);
+        pivot.attach(node);
+        spins.push(pivot);
+      }
+    }
+  };
+  rig(spec.wheels && spec.wheels.front, true);
+  rig(spec.wheels && spec.wheels.rear, false);
+  g.updateMatrixWorld(true);
+  const wheelR = radii.length ? Math.max(...radii) : 0.34;
+
+  // 5) upgrades: spoiler, body kit (carbon), built around the real body shape
+  const halfL = L / 2;
+  const sp = mods.spoiler | 0, kit = mods.kit | 0;
+  if (sp > 0) {
+    const deckY = Math.min(deckTopY(model, L), H * 0.64);
+    const z0 = -halfL + 0.24;
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
+    if (sp === 1) {
+      add(new THREE.BoxGeometry(Wfull * 0.8, 0.045, 0.2), paint, 0, deckY + 0.04, z0 + 0.05, -0.24);
+    } else if (sp === 2) {
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.16, 0.1), carbon, sx * Wfull * 0.3, deckY + 0.08, z0 + 0.02);
+      add(new THREE.BoxGeometry(Wfull * 0.88, 0.045, 0.27), paint, 0, deckY + 0.18, z0 + 0.03, 0.12);
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.035, 0.1, 0.29), carbon, sx * Wfull * 0.44, deckY + 0.18, z0 + 0.03, 0.12);
+    } else {
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.32, 0.12), carbon, sx * Wfull * 0.31, deckY + 0.15, z0 + 0.02);
+      add(new THREE.BoxGeometry(Wfull * 0.98, 0.05, 0.33), carbon, 0, deckY + 0.33, z0 + 0.04, 0.17);
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.035, 0.18, 0.36), carbon, sx * Wfull * 0.49, deckY + 0.335, z0 + 0.04, 0.17);
+    }
+  }
+  if (kit > 0) {
+    const sillY = Math.max(0.13, wheelR * 0.5);
+    const hw = bodyHalfW(model, sillY + 0.12);
+    const ends = bodyEndsZ(model, sillY);
+    const big = kit >= 2;
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+    // front splitter tucked under the bumper, lip just ahead of it
+    add(new THREE.BoxGeometry(hw * 2 * (big ? 0.98 : 0.92), 0.04, big ? 0.34 : 0.26), carbon, 0, sillY - 0.015, ends.frontZ - 0.11);
+    for (const sx of [-1, 1]) {
+      // canards on the bumper corners
+      add(new THREE.BoxGeometry(0.05, 0.025, big ? 0.26 : 0.2), carbon, sx * (hw * 0.8), sillY + 0.13, ends.frontZ - 0.26, 0.1, 0, sx * 0.22);
+      // side skirt blades flush with the sills
+      add(new THREE.BoxGeometry(0.05, big ? 0.085 : 0.065, 2.45), carbon, sx * (hw + 0.012), sillY + 0.01, 0);
+    }
+    // rear diffuser with fins under the rear bumper
+    add(new THREE.BoxGeometry(hw * 2 * 0.78, 0.055, big ? 0.22 : 0.16), carbon, 0, sillY - 0.005, ends.rearZ + 0.1);
+    for (let i = 0; i < (big ? 5 : 4); i++) {
+      const x = (i / ((big ? 5 : 4) - 1) - 0.5) * hw * 1.3;
+      add(new THREE.BoxGeometry(0.028, 0.11, big ? 0.26 : 0.18), carbon, x, sillY + 0.025, ends.rearZ + 0.1);
+    }
+  }
+
+  // 6) exhaust flames (nitrous / boost)
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8f2a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const flameCore = new THREE.MeshBasicMaterial({ color: isEV ? 0x9fe8ff : 0x8fd0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  owned.push(flameMat, flameCore);
+  const flames = [];
+  const tipY = Math.max(0.22, wheelR * 0.72);
+  const fx = isEV ? [-0.34, 0.34] : [-0.46, 0.46];
+  for (const x of fx) {
+    const fg = new THREE.Group(); fg.position.set(x, tipY, -halfL - 0.02); fg.visible = false;
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.8, 8), flameMat); fl.rotation.x = -Math.PI / 2; fl.position.z = -0.4; fg.add(fl);
+    const fc = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.44, 8), flameCore); fc.rotation.x = -Math.PI / 2; fc.position.z = -0.22; fg.add(fc);
+    fg.userData.size = 0.85 + (mods.turbo | 0) * 0.18 + (mods.exhaust | 0) * 0.12;
+    g.add(fg); flames.push(fg);
+  }
+
+  // 7) neon underglow
+  let neonLight = null;
+  if (mods.neon) {
+    const nhex = String(mods.neon).startsWith('#') ? mods.neon : ((NEON_COLORS.find((n) => n.id === mods.neon) || NEON_COLORS[0]).hex);
+    const col = new THREE.Color(nhex);
+    const nb = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+    owned.push(nb);
+    const halfW = Wfull / 2;
+    for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, L * 0.7), nb); m.position.set(sx * (halfW - 0.26), 0.16, 0); g.add(m); }
+    for (const sz of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.3, 0.04, 0.05), nb); m.position.set(0, 0.16, sz * (halfL - 0.36)); g.add(m); }
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(Wfull * 2.5, L * 1.35), new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+    neonLight = new THREE.PointLight(col, 7, 7, 2); neonLight.position.set(0, 0.28, 0); g.add(neonLight);
+  }
+
+  api.wheels.spin.length = 0; api.wheels.steer.length = 0; api.flames.length = 0;
+  for (const w of spins) api.wheels.spin.push(w);
+  for (const w of steers) api.wheels.steer.push(w);
+  for (const f of flames) api.flames.push(f);
+  api.dims.wheelR = wheelR; api.dims.L = L; api.dims.W = Wfull; api.dims.halfW = Wfull / 2; api.dims.halfL = halfL;
+  api.tailMat = tailMat; api.headMat = headMat; api.paintMat = paint; api.neonLight = neonLight;
+  api.setBrake = (on) => { tailMat.emissiveIntensity = on ? 2.3 : 0.6; };
+}
+
+export function buildCar(carDef, mods) {
+  const spec = modelSpec(carDef.id);
+  if (!spec) return buildProceduralCar(carDef, mods);
+  // Start from the procedural car so there is always a car to show on the first frame, then swap the GLB in.
+  const fb = buildProceduralCar(carDef, mods);
+  const g = new THREE.Group();
+  g.add(fb.group);
+  const ownedGlb = [];
+  const api = {
+    group: g, wheels: { spin: fb.wheels.spin, steer: fb.wheels.steer }, flames: fb.flames, dims: { ...fb.dims },
+    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,
+    setBrake(on) { if (api.glb) { api.setBrakeGlb(on); } else if (fb.setBrake) fb.setBrake(on); },
+    setBoostFx() {},
+    setBrakeGlb(on) { if (api.tailMat) api.tailMat.emissiveIntensity = on ? 2.3 : 0.6; },
+  };
+  let swapped = false;
+  const swapIn = (template) => {
+    if (swapped || !g) return;
+    swapped = true;
+    try {
+      g.remove(fb.group);
+      disposeCar(fb.group);
+      buildGlbContent(template, spec, carDef, mods, g, api, ownedGlb);
+      api.glb = true;
+      if (typeof window !== 'undefined') (window.__sfuModelBuilds = window.__sfuModelBuilds || []).push(carDef.id + ':' + spec.key);
+      g.userData = { mats: ownedGlb, geos: [], sharedGeo: true };
+    } catch (e) {
+      // keep the procedural car if the model cannot be rigged
+      if (!fb.group.parent) g.add(fb.group);
+      api.glb = false;
+      g.userData = fb.group.userData;
+    }
+  };
+  getModel(spec.key, swapIn);
+  preloadModels();
+  return api;
+}
+
 // ---------------------------------------------------------------- traffic (shared geometry and materials)
 const T_COLORS = ['#d8dde4', '#1b1f27', '#2b4a8b', '#7a1d24', '#c7c2b5', '#2f6b4a', '#b7b9c2', '#40342a', '#e8c33a'];
 const shared = { geos: {}, mats: {} };
@@ -310,6 +564,8 @@ export function disposeCar(group) {
   if (ud.shared) return;
   for (const m of ud.mats || []) { if (m.map && m.map !== glowTex) m.map = null; m.dispose(); }
   for (const geo of ud.geos || []) geo.dispose();
+  // GLB rigs (ud.sharedGeo) share geometry and textures with the parsed template: dispose only our own parts.
+  if (ud.sharedGeo) { group.traverse((o) => { if (o.isMesh && o.geometry && !o.userData.tpl) o.geometry.dispose(); }); return; }
   group.traverse((o) => { if (o.isMesh && o.geometry && !(ud.geos || []).includes(o.geometry)) o.geometry.dispose(); });
 }
 
