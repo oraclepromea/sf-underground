@@ -4,7 +4,7 @@ import * as THREE from './three.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { makeEnvironment, terrainHeight as sfTerrainHeight } from './sfworld.js';
-import { asphaltCanvas, concreteCanvas, canvasTex, rng } from './freshtextures.js';
+import { asphaltCanvas, concreteCanvas, canvasTex, rng, paintCanvas } from './freshtextures.js';
 import { buildStreetBuildings } from './freshbuildings.js';
 
 // Block placement: offset by 1.6 m so the untouched free-roam/menu X (1283) sits in a travel lane.
@@ -56,7 +56,15 @@ export function loadExtraModel(key) {
       if (!b64) { showFreshError(key, file, 'model data missing: ' + scriptUrl); resolve(null); return; }
       loader.parseAsync(base64ToBuffer(b64), '').then((gltf) => {
         const root = gltf.scene;
-        root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.8; } });
+        root.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true; o.receiveShadow = true;
+            if (o.material) {
+              o.material.envMapIntensity = 0.75;
+              if (/body|paint|car|van|bus|truck/i.test(o.material.name || '')) o.material.roughness = Math.max(0.52, o.material.roughness || 0.4);
+            }
+          }
+        });
         resolve(root);
       }).catch((err) => { showFreshError(key, file, err); resolve(null); });
     };
@@ -146,10 +154,9 @@ export function buildWorld(renderer, opts = {}) {
   }
 
   // road markings
-  const paintWhite = new THREE.MeshStandardMaterial({ color: 0xd8d6c8, roughness: 0.78, metalness: 0.02, transparent: true, opacity: 0.88 });
-  const paintYellow = new THREE.MeshStandardMaterial({ color: 0xd2a637, roughness: 0.8, metalness: 0.02, transparent: true, opacity: 0.9 });
-  const paintStyle = { transparent: true, opacity: 0.82, roughness: 0.82, metalness: 0.02 };
-  const mkW = new THREE.MeshStandardMaterial({ color: 0xd8d6c8, ...paintStyle }), mkY = new THREE.MeshStandardMaterial({ color: 0xd2a637, ...paintStyle });
+  // faded / chipped road paint with worn alpha
+  const mkW = new THREE.MeshStandardMaterial({ map: canvasTex(paintCanvas('#d8d6c8', 31), 1, 2), roughness: 0.86, metalness: 0.02, transparent: true, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -1 });
+  const mkY = new THREE.MeshStandardMaterial({ map: canvasTex(paintCanvas('#d2a637', 33), 1, 2), roughness: 0.87, metalness: 0.02, transparent: true, opacity: 0.96, polygonOffset: true, polygonOffsetFactor: -1 });
   const markY = ROAD_Y + 0.006;
   function mark(mat, w, d, x, z, ry = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), mat); m.position.set(x, markY, z); m.rotation.y = ry; m.receiveShadow = true; m.castShadow = false; scene.add(m); return m; }
   // double yellow centre line (slightly broken/worn by splitting into pieces)

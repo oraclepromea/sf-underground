@@ -2,7 +2,7 @@
 // Real geometry only: brick/stucco bodies, framed windows with sills and lintels, projecting bay windows,
 // cornices, fire escapes, recessed storefront doors, awnings, neon signs and reflective shop glass.
 import * as THREE from './three.js';
-import { rng, brickCanvas, stuccoCanvas, concreteCanvas, signCanvas, awningCanvas, woodCanvas, canvasTex } from './freshtextures.js';
+import { rng, brickCanvas, stuccoCanvas, concreteCanvas, signCanvas, awningCanvas, woodCanvas, canvasTex, glassCanvas, litGlassCanvas, fadedPaintCanvas, rustCanvas } from './freshtextures.js';
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const UNIT_PLANE = new THREE.PlaneGeometry(1, 1);
@@ -32,11 +32,14 @@ export const SF_STYLES = [
   { key: 'modern-infill', mode: 'concrete', wall: '#45484c', trim: '#b98a5c', floors: 5, depth: 12.2, bays: 0, fire: false, store: true, cornice: 'modern', woodSlats: true, signs: true },
 ];
 
-const sharedGlassDark = new THREE.MeshStandardMaterial({ color: 0x13202b, roughness: 0.08, metalness: 0.55, envMapIntensity: 1.6 });
-const sharedGlassShop = new THREE.MeshStandardMaterial({ color: 0x1d2f3c, roughness: 0.06, metalness: 0.4, envMapIntensity: 1.9, transparent: true, opacity: 0.58 });
-const sharedIron = new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.55, metalness: 0.6 });
-const sharedDark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.7, metalness: 0.15 });
-const sharedMetal = new THREE.MeshStandardMaterial({ color: 0x9a9da0, roughness: 0.3, metalness: 0.85 });
+// Worn materials: dirty reflective glass, rusted iron and galvanised metal.
+const dirtyGlassTex = canvasTex(glassCanvas(3), 1.6, 1.6);
+const shopGlassTex = canvasTex(glassCanvas(8), 1.2, 0.9);
+const sharedGlassDark = new THREE.MeshStandardMaterial({ map: dirtyGlassTex, color: 0xb8c2ca, roughness: 0.14, metalness: 0.55, envMapIntensity: 2.0 });
+const sharedGlassShop = new THREE.MeshStandardMaterial({ map: shopGlassTex, color: 0xd2d6d6, roughness: 0.1, metalness: 0.4, envMapIntensity: 2.3, transparent: true, opacity: 0.62 });
+const sharedIron = new THREE.MeshStandardMaterial({ map: canvasTex(rustCanvas('#221d1a', '#8f4c25', 5, 0.55), 2, 2), roughness: 0.76, metalness: 0.5, envMapIntensity: 0.5 });
+const sharedDark = new THREE.MeshStandardMaterial({ map: canvasTex(fadedPaintCanvas('#1d2024', 15), 1.5, 1.5), roughness: 0.78, metalness: 0.15, envMapIntensity: 0.4 });
+const sharedMetal = new THREE.MeshStandardMaterial({ map: canvasTex(rustCanvas('#8e9194', '#7c4a2c', 9, 0.3), 1.5, 1.5), roughness: 0.55, metalness: 0.75, envMapIntensity: 0.9 });
 
 function makeWallMats(style, width, height, seed) {
   let mat, bayMat;
@@ -162,7 +165,8 @@ function addStorefront(parent, width, groundH, frontZ, style, mats, seed, shopId
     } else {
       // large display window: lower bulkhead, warm interior backing, reflective pane, mullions
       box(parent, mats.storeDark, pw - 0.12, 0.52, 0.26, x, 0.28, frontZ + 0.1);
-      const inner = new THREE.MeshStandardMaterial({ color: 0x4a3624, emissive: 0xffb668, emissiveIntensity: 0.55 + r() * 0.35, roughness: 0.9 });
+      const innerTex = canvasTex(litGlassCanvas(seed + 40 + b), 1, 1);
+      const inner = new THREE.MeshStandardMaterial({ map: innerTex, emissiveMap: innerTex, color: 0x3a2a1c, emissive: 0xffb668, emissiveIntensity: 0.42 + r() * 0.3, roughness: 0.9 });
       box(parent, inner, pw - 0.22, 2.35, 0.04, x, 1.76, frontZ + 0.015);
       box(parent, sharedGlassShop, pw - 0.14, 2.45, 0.035, x, 1.78, frontZ + 0.075);
       box(parent, mats.frame, 0.08, 2.55, 0.16, x - pw / 2 + 0.045, 1.76, frontZ + 0.1);
@@ -177,7 +181,7 @@ function addStorefront(parent, width, groundH, frontZ, style, mats, seed, shopId
   // awning projecting over the pavement
   const aw = usable * 0.9, ah = 0.09, ad = 1.35;
   const pair = AWNING_PAIRS[shopIdx % AWNING_PAIRS.length];
-  const awnTex = awningCanvas(pair[0], pair[1]); const awnMat = new THREE.MeshStandardMaterial({ map: canvasTex(awnTex, Math.max(2, aw / 2.2), 1), roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
+  const awnTex = awningCanvas(pair[0], pair[1], shopIdx * 13 + 7); const awnMat = new THREE.MeshStandardMaterial({ map: canvasTex(awnTex, Math.max(2, aw / 2.2), 1), roughness: 0.88, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.3 });
   const awn = box(parent, awnMat, aw, ah, ad, 0, 3.14, frontZ + 0.28 + ad * 0.42, 0.3);
   // valance hanging from outer edge
   box(parent, awnMat, aw, 0.28, 0.04, 0, 2.88, frontZ + 0.28 + ad * 0.82);
@@ -226,12 +230,15 @@ export function buildOneBuilding(styleIdx, seed, slotIndex, shopIdx) {
   const frontZ = depth / 2;
 
   const { mat: wallMat, bayMat } = makeWallMats(style, width, height, seed);
-  const trimMat = new THREE.MeshStandardMaterial({ color: style.trim, roughness: 0.64, metalness: 0.04, envMapIntensity: 0.4 });
-  const frameMat = style.mode === 'glass' ? sharedMetal : (style.mode === 'concrete' ? trimMat : new THREE.MeshStandardMaterial({ color: style.key === 'modern-infill' ? '#22262b' : '#2a2520', roughness: 0.55, metalness: 0.15 }));
-  const concrete = new THREE.MeshStandardMaterial({ map: canvasTex(concreteCanvas(style.mode === 'brick' ? '#8b6d55' : '#8a8d8f', seed + 2), 1.5, 1.5), roughness: 0.86, metalness: 0.02 });
-  const wood = new THREE.MeshStandardMaterial({ map: canvasTex(woodCanvas(style.woodSlats ? '#7a5a3a' : '#6d5138', seed + 4), 1, 1), roughness: 0.8 });
-  const doorMat = new THREE.MeshStandardMaterial({ color: style.key === 'brownstone' ? '#3b2518' : (style.key === 'modern-infill' ? '#2b2f34' : '#3a2b20'), roughness: 0.5, metalness: 0.15 });
-  const glassLit = new THREE.MeshStandardMaterial({ color: 0x3a2a18, emissive: 0xffc47a, emissiveIntensity: 1.5 + r() * 0.5, roughness: 0.35, metalness: 0.1 });
+  const trimTex = canvasTex(fadedPaintCanvas(style.trim, seed + 1), Math.max(1.5, width / 4.5), Math.max(1.5, height / 4.5));
+  const trimMat = new THREE.MeshStandardMaterial({ map: trimTex, roughness: 0.72, metalness: 0.04, envMapIntensity: 0.45 });
+  const frameMat = style.mode === 'glass' ? sharedMetal : (style.mode === 'concrete' ? trimMat : new THREE.MeshStandardMaterial({ map: canvasTex(fadedPaintCanvas(style.key === 'modern-infill' ? '#22262b' : '#2a2520', seed + 7), 2, 2), roughness: 0.68, metalness: 0.15, envMapIntensity: 0.4 }));
+  const concrete = new THREE.MeshStandardMaterial({ map: canvasTex(concreteCanvas(style.mode === 'brick' ? '#8b6d55' : '#8a8d8f', seed + 2), 1.5, 1.5), roughness: 0.9, metalness: 0.02 });
+  const wood = new THREE.MeshStandardMaterial({ map: canvasTex(woodCanvas(style.woodSlats ? '#7a5a3a' : '#6d5138', seed + 4), 1, 1), roughness: 0.82 });
+  const doorTex = canvasTex(fadedPaintCanvas(style.key === 'brownstone' ? '#3b2518' : (style.key === 'modern-infill' ? '#2b2f34' : '#3a2b20'), seed + 6), 1, 1.5);
+  const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, color: 0xd8d2ca, roughness: 0.66, metalness: 0.12 });
+  const litTex = canvasTex(litGlassCanvas(seed + 2), 1, 1);
+  const glassLit = new THREE.MeshStandardMaterial({ map: litTex, emissiveMap: litTex, color: 0x2c2117, emissive: 0xffc47a, emissiveIntensity: 1.45 + r() * 0.45, roughness: 0.3, metalness: 0.1, envMapIntensity: 0.6 });
   const mats = { wall: wallMat, bay: bayMat, trim: trimMat, frame: frameMat, concrete, wood, door: doorMat, glassLit, storeDark: sharedDark };
 
   // Body: brick/stucco/concrete block; glass towers get a dark reflective curtain wall + mullions.
@@ -251,7 +258,7 @@ export function buildOneBuilding(styleIdx, seed, slotIndex, shopIdx) {
   }
 
   // Material accent band for painted ladies / modern infill
-  if (style.accent) box(group, new THREE.MeshStandardMaterial({ color: style.accent, roughness: 0.8 }), width + 0.08, 0.28, depth + 0.08, 0, groundH + 0.22, 0);
+  if (style.accent) box(group, new THREE.MeshStandardMaterial({ map: canvasTex(fadedPaintCanvas(style.accent, seed + 12), 3, 1), roughness: 0.82 }), width + 0.08, 0.28, depth + 0.08, 0, groundH + 0.22, 0);
   if (style.woodSlats) {
     for (let k = 0; k < Math.floor(width / 2.4); k++) box(group, wood, 0.55, height - groundH - 1.2, 0.16, -width / 2 + 1.3 + k * 2.4, groundH + (height - groundH) / 2, frontZ + 0.08);
   }
@@ -322,7 +329,7 @@ export function buildOneBuilding(styleIdx, seed, slotIndex, shopIdx) {
   }
   if (style.tile) {
     // mission clay tile roof edge
-    const tileMat = new THREE.MeshStandardMaterial({ color: '#a3563a', roughness: 0.85 });
+    const tileMat = new THREE.MeshStandardMaterial({ color: '#9a553c', roughness: 0.88, map: canvasTex(stuccoCanvas('#a3563a', seed + 17), 2, 1) });
     box(group, tileMat, width + 0.4, 0.22, depth + 0.4, 0, height + 0.32, 0);
     for (let k = 0; k < Math.floor(width / 0.6); k++) box(group, tileMat, 0.3, 0.18, 0.55, -width / 2 + 0.35 + k * 0.6, height + 0.49, frontZ + 0.1);
   }
