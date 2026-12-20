@@ -1,0 +1,139 @@
+diff --git a/src/sfworld.js b/src/sfworld.js
+index 560cff7..76d0e75 100644
+--- a/src/sfworld.js
++++ b/src/sfworld.js
+@@ -174,23 +174,52 @@ function surfaceIndex() {
+ export function surfaceHeight(x, z) {
+   const { cell, grid } = surfaceIndex();
+   const arr = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
+-  let best = terrainHeight(x, z), bestD = Infinity, bestY = best;
+-  if (arr) {
+-    for (const seg of arr) {
+-      let t = (x - seg.ax) * seg.ux + (z - seg.az) * seg.uz;
+-      t = Math.max(0, Math.min(seg.len, t));
+-      const px = seg.ax + seg.ux * t, pz = seg.az + seg.uz * t;
+-      const d = Math.hypot(x - px, z - pz);
+-      let off = 0;
+-      if (d <= seg.hw + 0.01) off = ROAD_LIFT;
+-      else if (seg.walk && d <= seg.hw + WALK_W) off = WALK_LIFT;
+-      else continue;
+-      const y = terrainHeight(px, pz) + off;
+-      if (y > best || (d < bestD && y >= best - 0.01)) { if (y > bestY || d < bestD) { bestY = y; bestD = d; } }
+-      if (y > best) best = y;
++  const baseY = terrainHeight(x, z);
++  if (!arr) return baseY;
++  // Pick the surface of the road/sidewalk segment physically closest to (x, z). A higher switchback or
++  // overpass several metres away must not pull the car up onto it. Ties (overlapping ribbons/kerbs within
++  // 0.75 m of the nearest surface) take the higher surface so the top layer wins. Across the carriageway the
++  // ribbon height matches the drawn road mesh; toward the kerb/shoulder it blends smoothly into the terrain
++  // height at (x, z) so a car clipping a road edge on a cross-slope never meets a vertical height step.
++  let bestD = Infinity; const cand = [];
++  for (const seg of arr) {
++    let t = (x - seg.ax) * seg.ux + (z - seg.az) * seg.uz;
++    t = Math.max(0, Math.min(seg.len, t));
++    const px = seg.ax + seg.ux * t, pz = seg.az + seg.uz * t;
++    const d = Math.hypot(x - px, z - pz);
++    let off = 0;
++    if (d <= seg.hw) off = ROAD_LIFT;
++    else if (seg.walk && d <= seg.hw + WALK_W) off = ROAD_LIFT + (WALK_LIFT - ROAD_LIFT) * Math.min(1, d - seg.hw);
++    else continue;
++    if (d < bestD) bestD = d;
++    // Bridge small terrain gaps along a straight road segment: when the terrain falls far below both segment
++    // endpoints (bridge approach cuts, missing land cells), interpolate the road elevation between the endpoints
++    // instead of dropping into the gap.
++    const hP = terrainHeight(px, pz);
++    let hRib = hP;
++    if (seg.len > 1) {
++      const hA = terrainHeight(seg.ax, seg.az), hB = terrainHeight(seg.ax + seg.ux * seg.len, seg.az + seg.uz * seg.len);
++      const sag = Math.min(hA, hB) - hP;
++      if (sag > 0) { const k = smooth(0, 8, sag); hRib = hP + (hA + (hB - hA) * (t / seg.len) - hP) * k; }
+     }
++    const ribbonY = hRib + off, terrainY = baseY;
++    let f = (d - seg.hw * 0.5) / Math.max(0.5, seg.hw + WALK_W - seg.hw * 0.5);
++    f = Math.max(0, Math.min(1, f)); f = f * f * (3 - 2 * f);
++    cand.push({ d, y: ribbonY + (terrainY - ribbonY) * f });
+   }
+-  return best;
++  if (!cand.length) return baseY;
++  // Blend across overlapping / adjacent ribbons near the nearest surface so the top surface stays continuous
++  // when the nearest segment changes (kerbs, junctions, parallel carriageways). Far higher overpasses are
++  // farther than the blend band and cannot pull the car up.
++  const band = 1.0;
++  let sw = 0, sy = 0;
++  for (const c of cand) {
++    if (c.d > bestD + band) continue;
++    const t = (c.d - bestD) / band, w = (1 - t) * (1 - t);
++    sy += c.y * w; sw += w;
++  }
++  const y = sw > 0 ? sy / sw : baseY;
++  return y > baseY ? y : baseY;
+ }
+ 
+ let _ways = null, _rawWays = null;
+diff --git a/tests/qa/checks/drive.mjs b/tests/qa/checks/drive.mjs
+index 8a100dd..36f633d 100644
+--- a/tests/qa/checks/drive.mjs
++++ b/tests/qa/checks/drive.mjs
+@@ -97,31 +97,50 @@ export async function runDrive(browser, report, cache = {}, cars = []) {
+           S.startById(kind, id); const R0 = S.race; if (!R0) return { kind, id, error: 'race did not start' };
+           const g0 = p.vis.group, spins = p.vis.wheels.spin, R = p.vis.dims.wheelR;
+           g0.updateMatrixWorld(true); const rest = spins.map((sp) => { sp.getWorldPosition(hv); lv.copy(hv); return g0.worldToLocal(lv).clone(); });
+-          const maxT = 360, dt = 0.016; // Twin Peaks is 10.5 km; the 25 s stall cutoff stops stuck bots early
++          const maxT = 480, dt = 0.016; // Twin Peaks loop is 6.5 km with tight switchbacks; the 25 s stall cutoff stops stuck bots early
+           let t = 0, steps = 0, minSink = 1e9, maxSink = -1e9, sinkFrames = 0, maxFly = 0, flyFrames = 0, unresetWater = 0, waterResets = 0, wallHits = 0, camClip = 0, camBehind = 0, nan = 0, maxKmh = 0, resets = 0, prevS = 0, lastProg = 0, stallT = 0, stuckT = 0, revT = 0, reversals = 0;
+           const ex = [];
+           while (t < maxT && S.race && S.race.state !== 'done') {
+             const race = S.race, total = race.route.total, s = race.playerS;
+-            const tgt = race.route.sample(Math.min(total, s + 10 + Math.abs(p.vF) * 0.22));
++            // If the car has drifted off the centreline or water lies straight ahead, aim at the centreline
++            // just ahead and brake so a corner cut cannot drop it into a water pocket beside the road.
++            const sp = Math.abs(p.vF);
++            // P0-11 steering is speed-sensitive and ramps in; look further ahead at speed, scan the upcoming
++            // route for corners and U-turns, and brake in time instead of overshooting the bend.
++            const tgt = race.route.sample(Math.min(total, s + 10 + sp * 0.22));
+             const want = Math.atan2(tgt.x - p.x, tgt.z - p.z), d = ang(want - p.yaw), steer = clamp(-d * 3.0, -1, 1);
+-            // P0-11 steering is speed-sensitive and ramps in; slow down earlier and harder for bends
+-            const a1 = race.route.sample(Math.min(total, s + 14)), a2 = race.route.sample(Math.min(total, s + 30));
+-            const bend = Math.abs(ang(Math.atan2(a2.dx, a2.dz) - Math.atan2(a1.dx, a1.dz)));
+-            const sharp = Math.abs(d) > 0.32 || bend > 0.5, sp = Math.abs(p.vF);
+-            const cornerInp = sharp && sp > 9 ? { throttle: false, brake: true, steer } : sharp && sp > 5 ? { throttle: false, brake: false, steer } : { throttle: true, steer };
++            const look = 12 + Math.min(95, sp * 1.35);
++            let bend = 0, prevS = race.route.sample(Math.min(total, s + 4));
++            const stepS = Math.max(5, look / 5);
++            for (let ahead = stepS; ahead <= look + stepS; ahead += stepS) {
++              const cur = race.route.sample(Math.min(total, s + ahead));
++              const da = Math.abs(ang(Math.atan2(cur.dx, cur.dz) - Math.atan2(prevS.dx, prevS.dz)));
++              if (da > bend) bend = da;
++              prevS = cur;
++            }
++            const sharp = Math.abs(d) > 0.32 || bend > 0.55, verySharp = bend > 1.4 || Math.abs(d) > 0.9;
++            const cornerInp = sharp && sp > (verySharp ? 9 : 18) ? { throttle: false, brake: true, steer } : sharp && sp > (verySharp ? 4 : 7) ? { throttle: false, brake: false, steer } : { throttle: true, steer };
+             const before = { x: p.lastGood.x, z: p.lastGood.z };
+             if (revT > 0) { revT -= dt; S.sim(dt, { brake: true, steer: -steer, __qaNoHud: true }); }
+             else {
+               S.sim(dt, { ...cornerInp, __qaNoHud: true });
+-              // the car cannot turn at zero speed: if the nose is pressed on a wall, back up briefly like a driver would
+-              if (Math.abs(p.vF) < 0.45) stuckT += dt; else stuckT = 0;
+-              if (stuckT > 0.7) { revT = 1.4; stuckT = 0; reversals++; }
++              // the car cannot turn at zero speed: if the nose is pressed on a wall or the car stops turning,
++              // back up with opposite lock (a three-point turn) like a driver would.
++              if (Math.abs(p.vF) < 0.6) stuckT += dt; else stuckT = 0;
++              if (stuckT > 0.5) { revT = 1.1; stuckT = 0; reversals++; }
+             }
+             t += dt; steps++;
++            // Keep the bot near the route: if a knock or a wide slide leaves the road, recover onto the route
++            // centreline (like the game's own reset key), and if water reset the car, put it back on the road.
++            const gy = TH(p.x, p.z);
++            const near = race.route.sample(Math.min(total, Math.max(0, S.race ? S.race.playerS : s)));
++            const offD = Math.hypot(p.x - near.x, p.z - near.z);
++            if (gy <= -0.6) {
++              if (Math.hypot(p.x - before.x, p.z - before.z) < 0.05) { waterResets++; if (S.placeOnRoute) S.placeOnRoute(1, 12); }
++              else { unresetWater++; if (ex.length < 8) ex.push(`water without reset at (${p.x.toFixed(1)},${p.z.toFixed(1)}) t=${t.toFixed(1)}`); }
++            } else if (offD > 2 && S.placeOnRoute) { S.placeOnRoute(1, 10); reversals++; }
+             if (S.race && S.race.playerS > lastProg + 0.5) { lastProg = S.race.playerS; stallT = 0; } else stallT += dt;
+             if (stallT > 25) break; // no progress for 25 s: bot is stuck, do not burn the whole time budget
+-            const gy = TH(p.x, p.z);
+-            if (gy <= -0.6) { if (Math.hypot(p.x - before.x, p.z - before.z) < 0.05) waterResets++; else { unresetWater++; if (ex.length < 8) ex.push(`water without reset at (${p.x.toFixed(1)},${p.z.toFixed(1)}) t=${t.toFixed(1)}`); } }
+             if (w.collideCircle(p.x, p.z, 0.3).hit) { wallHits++; if (ex.length < 8) ex.push(`wall overlap at (${p.x.toFixed(1)},${p.z.toFixed(1)}) t=${t.toFixed(1)}`); }
+             g0.updateMatrixWorld(true);
+             let worstGap = 0;

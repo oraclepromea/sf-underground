@@ -35,23 +35,30 @@ function buildRoute(def) {
   }
   function project(sGuess, x, z) {
     let best = sGuess, bd = Infinity;
-    const lo = Math.max(0, sGuess - 5), hi = Math.min(total, sGuess + 24);
-    for (const g of segs) {
-      const a = Math.max(lo, g.s0), b = Math.min(hi, g.s0 + g.len);
-      if (a > b) continue;
-      const t = (x - g.a.x) * g.dx + (z - g.a.z) * g.dz + g.s0;
-      const tc = Math.max(a, Math.min(b, t));
-      const px = g.a.x + g.dx * (tc - g.s0), pz = g.a.z + g.dz * (tc - g.s0);
-      const d = (x - px) * (x - px) + (z - pz) * (z - pz);
-      if (d < bd) { bd = d; best = tc; }
-    }
+    const scan = (lo, hi) => {
+      for (const g of segs) {
+        const a = Math.max(lo, g.s0), b = Math.min(hi, g.s0 + g.len);
+        if (a > b) continue;
+        const t = (x - g.a.x) * g.dx + (z - g.a.z) * g.dz + g.s0;
+        const tc = Math.max(a, Math.min(b, t));
+        const px = g.a.x + g.dx * (tc - g.s0), pz = g.a.z + g.dz * (tc - g.s0);
+        const d = (x - px) * (x - px) + (z - pz) * (z - pz);
+        if (d < bd) { bd = d; best = tc; }
+      }
+    };
+    scan(Math.max(0, sGuess - 5), Math.min(total, sGuess + 24));
+    // Off-route recovery: if the car is more than 20 m from the local window, find the nearest route point
+    // anywhere along the route so progress and navigation can resume instead of freezing at the last s.
+    if (bd > 400) scan(0, total);
     return best;
   }
   return { pts, segs, total, corners, sample, project };
 }
-function checkpointsFor(route, def) {
+function checkpointsFor(route, def, dense = false) {
   const cps = [];
-  for (let s = def.spacing; s < route.total - def.spacing * 0.4; s += def.spacing) {
+  // Time-attack races get closer gates: each gate adds time, so the clock stays fair on long routes.
+  const sp = dense ? Math.max(160, Math.min(220, Math.round(route.total / 10))) : def.spacing;
+  for (let s = sp; s < route.total - sp * 0.4; s += sp) {
     const p = route.sample(s); cps.push({ x: p.x, z: p.z, s, yaw: Math.atan2(p.dx, p.dz), finish: false });
   }
   const p = route.sample(route.total);
@@ -166,7 +173,7 @@ export function clearRace() {
 export function startRaceNow(kind, def) {
   ensureAudio(); clearRace(); ensurePlayerVisual(); funReset();
   const routeDef = D.ROUTES[def.route];
-  const route = buildRoute(routeDef), cps = checkpointsFor(route, routeDef);
+  const route = buildRoute(routeDef), cps = checkpointsFor(route, routeDef, kind === 'checkpoint');
   const p0 = route.sample(0), rx = -p0.dz, rz = p0.dx, startYaw = Math.atan2(p0.dx, p0.dz);
   Object.assign(player, { x: p0.x + rx * -2.8, z: p0.z + rz * -2.8, yaw: startYaw, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, gear: 1 });
   player.lastGood = { x: player.x, z: player.z, yaw: player.yaw };
@@ -244,7 +251,7 @@ export function updateRaceCamera(dt, inp) {
   const cx = raceCam.position.x + (tx - raceCam.position.x) * k;
   const cz = raceCam.position.z + (tz - raceCam.position.z) * k;
   let ty = terrainHeight(tx, tz) + up; ty = Math.max(ty, terrainHeight(cx, cz) + 1.5);
-  const cy = raceCam.position.y + (ty - raceCam.position.y) * k;
+  const cy = Math.max(raceCam.position.y + (ty - raceCam.position.y) * k, terrainHeight(cx, cz) + 1.5);
   camState.lx += (p.x + pfx * 6.5 - camState.lx) * k2;
   camState.ly += (terrainHeight(p.x, p.z) + 1.05 - camState.ly) * k2;
   camState.lz += (p.z + pfz * 6.5 - camState.lz) * k2;
@@ -333,6 +340,7 @@ function updateRace(dt, inpRaw, now) {
     for (const rv of r.rivals) updateRival(rv, dt);
     collideCars(now);
     r.pos = 1; for (const rv of r.rivals) if (rv.finished || rv.s > r.playerS) r.pos++;
+    // Checkpoints are taken strictly in route order (nextCp only moves forward when the gate is reached).
     if (r.nextCp < r.cps.length) {
       const cp = r.cps[r.nextCp];
       const dist = Math.hypot(player.x - cp.x, player.z - cp.z);

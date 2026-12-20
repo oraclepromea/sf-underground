@@ -80,8 +80,10 @@ export function applyUpgradeRefresh() {
 }
 
 export function terrainGrad(x, z) {
+  // Use the drivable/walkable top surface, not the raw terrain under it: road grades follow the road surface
+  // across bridge approach gaps and kerbs instead of stalling on a hidden terrain step.
   const e = 2.2;
-  return { x: (terrainHeight(x + e, z) - terrainHeight(x - e, z)) / (2 * e), z: (terrainHeight(x, z + e) - terrainHeight(x, z - e)) / (2 * e) };
+  return { x: (surfaceHeight(x + e, z) - surfaceHeight(x - e, z)) / (2 * e), z: (surfaceHeight(x, z + e) - surfaceHeight(x, z - e)) / (2 * e) };
 }
 
 export function onPlayerCrash(impact, x, z, now) {
@@ -193,14 +195,54 @@ export function updateNitro(dt, inp) {
 export function syncCar(vis, x, z, yaw, fwdSpeed, dt, steer, boosting, visualRoll = 0, braking = false) {
   // P0-2: ground height is resolved per wheel against the real road / sidewalk / terrain surface, never the raw
   // terrain, so the car sits on the road and on the menu porch instead of sinking into it.
-  const y = surfaceHeight(x, z);
+  // Grounding: fit the body plane through the four wheel contact patches and give every wheel its own small
+  // vertical suspension offset so its tyre bottom sits exactly on the surface under it (hills, crests, kerbs).
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
-  const hF = surfaceHeight(x + fx * 1.3, z + fz * 1.3), hB = surfaceHeight(x - fx * 1.3, z - fz * 1.3);
-  const hP = surfaceHeight(x + fz * 0.8, z - fx * 0.8), hM = surfaceHeight(x - fz * 0.8, z + fx * 0.8);
-  const pitch = Math.atan2(hB - hF, 2.6), roll = Math.atan2(hP - hM, 1.6);
+  const R = vis.dims.wheelR || 0.35;
+  const spins = (vis.wheels && vis.wheels.spin) || [];
+  const pvs = spins.map((sp) => sp.parent);
+  const local = spins.length === 4 ? pvs.map((pv) => ({ lx: pv.position.x, lz: pv.position.z })) : null;
+  let pitch, roll, y;
+  if (local) {
+    // world position of each wheel contact from the yaw frame
+    const h = local.map((w) => surfaceHeight(x + w.lx * fz + w.lz * fx, z - w.lx * fx + w.lz * fz));
+    let zF = 0, zR = 0, xR = 0, xL = 0, nF = 0, nR = 0, nRgt = 0, nLft = 0, hF = 0, hR = 0, hRgt = 0, hLft = 0;
+    for (let i = 0; i < 4; i++) {
+      const w = local[i], yh = h[i];
+      if (w.lz >= 0) { zF += w.lz; hF += yh; nF++; } else { zR += w.lz; hR += yh; nR++; }
+      if (w.lx >= 0) { xR = w.lx; hRgt += yh; nRgt++; } else { xL = w.lx; hLft += yh; nLft++; }
+    }
+    const p = ((hF / Math.max(1, nF)) - (hR / Math.max(1, nR))) / Math.max(0.1, zF / Math.max(1, nF) - zR / Math.max(1, nR));
+    const q = ((hRgt / Math.max(1, nRgt)) - (hLft / Math.max(1, nLft))) / Math.max(0.1, xR - xL);
+    pitch = -Math.atan(p); roll = Math.atan(q);
+    y = (h[0] + h[1] + h[2] + h[3]) / 4;
+  } else {
+    y = surfaceHeight(x, z);
+    const hF = surfaceHeight(x + fx * 1.3, z + fz * 1.3), hB = surfaceHeight(x - fx * 1.3, z - fz * 1.3);
+    const hP = surfaceHeight(x + fz * 0.8, z - fx * 0.8), hM = surfaceHeight(x - fz * 0.8, z + fx * 0.8);
+    pitch = Math.atan2(hB - hF, 2.6); roll = Math.atan2(hP - hM, 1.6);
+  }
   vis.group.position.set(x, y + 0.015, z);
   vis.group.rotation.set(pitch, yaw, roll + visualRoll, 'YXZ');
-  const R = vis.dims.wheelR || 0.35;
+  // Per-wheel suspension: move each wheel mount vertically so its tyre bottom exactly matches the surface below it.
+  if (local) {
+    for (let i = 0; i < 4; i++) { const pv = pvs[i]; if (pv.userData.wheelRestY === undefined) pv.userData.wheelRestY = pv.position.y; pv.position.y = pv.userData.wheelRestY; }
+    vis.group.updateMatrixWorld(true);
+    const kY = Math.max(0.2, Math.cos(pitch) * Math.cos(roll));
+    const hv = new THREE.Vector3();
+    // Bounded travel (38 cm) keeps the wheel on the rim; at sharp terrain folds the old unbounded iteration could
+    // run away because roll shifts the wheel sideways across the fold. Two damped passes are enough to settle.
+    for (let it = 0; it < 6; it++) {
+      for (let i = 0; i < 4; i++) {
+        spins[i].getWorldPosition(hv);
+        const restY = pvs[i].userData.wheelRestY;
+        const want = surfaceHeight(hv.x, hv.z) + R;
+        const cur = pvs[i].position.y - restY;
+        pvs[i].position.y = restY + Math.max(-0.37, Math.min(0.37, cur + (want - hv.y) / kY));
+      }
+      vis.group.updateMatrixWorld(true);
+    }
+  }
   if (vis.wheels && typeof vis.wheels.roll === 'function') {
     vis.wheels.roll((fwdSpeed * dt) / R);
     vis.wheels.setSteer(-steer * 0.42);
