@@ -251,3 +251,43 @@ export function woodCanvas(base = '#6a4a30', seed = 5) {
   grimeStreaks(g, r, W, H, 8, 0.14, '20,14,10', 0.8);
   return c;
 }
+
+// Radial glow for additive light pools, neon pavement spill and lamp halos (white, tinted by material).
+export function glowCanvas() {
+  const W = 128, H = 128, c = mk(W, H), g = c.getContext('2d');
+  const gr = g.createRadialGradient(W / 2, H / 2, 2, W / 2, H / 2, W / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, 'rgba(255,255,255,0.72)');
+  gr.addColorStop(0.5, 'rgba(255,255,255,0.28)'); gr.addColorStop(0.78, 'rgba(255,255,255,0.07)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  return c;
+}
+
+// Grayscale wetness / roughness map for the road: dry-ish asphalt with dark damp patches, gutters and puddles.
+export function wetRoughCanvas(seed = 17) {
+  const W = 256, H = 256, c = mk(W, H), g = c.getContext('2d'), r = rng(seed);
+  g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, W, H); // damp asphalt base roughness ~0.59
+  // damp wheel-track bands (lower roughness, more reflective)
+  for (const x of [W * 0.14, W * 0.32, W * 0.66, W * 0.84]) { const gr = g.createLinearGradient(x - 24, 0, x + 24, 0); gr.addColorStop(0, 'rgba(60,60,60,0)'); gr.addColorStop(0.5, 'rgba(60,60,60,0.55)'); gr.addColorStop(1, 'rgba(60,60,60,0)'); g.fillStyle = gr; g.fillRect(x - 24, 0, 48, H); }
+  // wet sheets and puddles
+  for (let i = 0; i < 26; i++) {
+    const x = r() * W, y = r() * H, rx = 16 + r() * 44, ry = 10 + r() * 34, dark = 16 + r() * 46;
+    const gr = g.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
+    gr.addColorStop(0, `rgba(${dark},${dark},${dark},0.9)`); gr.addColorStop(0.55, `rgba(${dark + 20},${dark + 20},${dark + 20},0.55)`); gr.addColorStop(1, 'rgba(150,150,150,0)');
+    g.fillStyle = gr; g.save(); g.translate(x, y); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+  }
+  // dry rough islands
+  for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(205,205,205,${0.15 + r() * 0.2})`; g.beginPath(); g.ellipse(r() * W, r() * H, 14 + r() * 30, 8 + r() * 20, r() * 3, 0, 7); g.fill(); }
+  return c;
+}
+
+// Classic green SF street-name blade sign (white lettering and border).
+export function streetSignCanvas(name = 'LARKIN ST') {
+  const W = 512, H = 128, c = mk(W, H), g = c.getContext('2d');
+  g.fillStyle = '#1b5c3f'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#f1efe6'; g.lineWidth = 7; g.strokeRect(9, 9, W - 18, H - 18);
+  g.fillStyle = '#f4f1e6'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 70px "Helvetica Neue", Arial, sans-serif'; g.fillText(name, W / 2, H / 2 + 4, W - 50);
+  // scuffs and rain streaks
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.05})`; g.fillRect(Math.random() * W, Math.random() * H, 8 + Math.random() * 30, 2 + Math.random() * 4); }
+  return c;
+}
