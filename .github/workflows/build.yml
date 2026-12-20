@@ -63,12 +63,9 @@ jobs:
           sudo ln -sfn "$GITHUB_WORKSPACE/src" /workspace/chats/8ca00443a2a7312a00642ff0/src
           if node -e "const s = require('./package.json').scripts || {}; process.exit(s.test ? 0 : 1)"; then
             npm test
-          elif ls tests/*.mjs test/*.mjs >/dev/null 2>&1; then
-            for f in tests/validate-*.mjs test/validate-*.mjs; do
+          elif [ -d tests ] || [ -d test ]; then
+            for f in tests/*.mjs test/*.mjs; do
               if [ -f "$f" ]; then echo "--- $f"; node --max-old-space-size=4096 "$f"; fi
-            done
-            for f in tests/phase*.mjs test/phase*.mjs; do
-              if [ -f "$f" ]; then echo "--- $f"; node "$f"; fi
             done
           else
             echo "No unit tests found in this revision."
