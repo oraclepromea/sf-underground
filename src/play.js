@@ -9,7 +9,8 @@ import { funReset, funUpdate, funCheckpoint, funFinish } from './fun.js';
 
 const angDiff = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export let race = null;
-const camState = { lx: 0, ly: 0, lz: 0 };
+const camState = { lx: 0, ly: 0, lz: 0, panTarget: 0, panAngle: 0, panDragging: false };
+const PAN_MAX = 1.05; // radians each side: camera stays behind the car while looking around it
 export function initPlay() { initPlayBase(); }
 
 // =================================================================== route helpers
@@ -209,7 +210,14 @@ export function startFreeRoam() {
 }
 
 // =================================================================== camera
+// Read-only camera look target. There is no separate orbit/pan camera in this build.
+export function cameraInfo() { return { lx: +camState.lx.toFixed(2), ly: +camState.ly.toFixed(2), lz: +camState.lz.toFixed(2), pan: false }; }
+// Camera pan control state: a real look-around control (hold Q/E or drag the mouse), springs back on release.
+export function cameraPanInfo() { return { available: true, angle: +camState.panAngle.toFixed(3), target: +camState.panTarget.toFixed(3), dragging: !!camState.panDragging }; }
+export function setCameraPanDragging(on) { camState.panDragging = !!on; }
+export function addCameraPan(delta) { if (!isFinite(delta)) return; camState.panTarget = clamp(camState.panTarget + delta, -PAN_MAX, PAN_MAX); }
 export function cameraSnap() {
+  camState.panTarget = 0; camState.panAngle = 0; camState.panDragging = false;
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
   raceCam.position.set(player.x - fx * 6.6, terrainHeight(player.x, player.z) + 3.2, player.z - fz * 6.6);
   camState.lx = player.x + fx * 6.5; camState.ly = terrainHeight(player.x, player.z) + 1.0; camState.lz = player.z + fz * 6.5;
@@ -220,18 +228,26 @@ export function cameraSnap() {
 export function updateRaceCamera(dt, inp) {
   const p = player;
   const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+  const rx = -fz, rz = fx;
   const speed = Math.abs(p.vF);
   const boosting = p.boosting && inp && inp.throttle;
   const back = 5.9 + speed * 0.028 + (boosting ? 0.8 : 0), up = 2.7 + speed * 0.011;
-  const tx = p.x - fx * back, tz = p.z - fz * back;
+  // pan: hold Q/E (inp.pan -1/+1) or drag the mouse (addCameraPan); spring back to centre on release
+  const panKey = inp && inp.pan ? clamp(inp.pan, -1, 1) : 0;
+  if (panKey) camState.panTarget = clamp(camState.panTarget + panKey * dt * 2.6, -PAN_MAX, PAN_MAX);
+  else if (!camState.panDragging) camState.panTarget = 0;
+  camState.panAngle += (camState.panTarget - camState.panAngle) * (1 - Math.exp(-dt * (panKey || camState.panDragging ? 12 : 7)));
+  const pa = camState.panAngle, cp = Math.cos(pa), sp = Math.sin(pa);
+  const pfx = fx * cp + rx * sp, pfz = fz * cp + rz * sp;
+  const tx = p.x - pfx * back, tz = p.z - pfz * back;
   const k = 1 - Math.exp(-dt * 5.2), k2 = 1 - Math.exp(-dt * 9);
   const cx = raceCam.position.x + (tx - raceCam.position.x) * k;
   const cz = raceCam.position.z + (tz - raceCam.position.z) * k;
   let ty = terrainHeight(tx, tz) + up; ty = Math.max(ty, terrainHeight(cx, cz) + 1.5);
   const cy = raceCam.position.y + (ty - raceCam.position.y) * k;
-  camState.lx += (p.x + fx * 6.5 - camState.lx) * k2;
+  camState.lx += (p.x + pfx * 6.5 - camState.lx) * k2;
   camState.ly += (terrainHeight(p.x, p.z) + 1.05 - camState.ly) * k2;
-  camState.lz += (p.z + fz * 6.5 - camState.lz) * k2;
+  camState.lz += (p.z + pfz * 6.5 - camState.lz) * k2;
   const sh = boosting ? Math.max(decayShake(dt), 0.16) : decayShake(dt);
   let sx = 0, sy = 0, sz = 0;
   if (sh > 0.002) { sx = (Math.random() - 0.5) * sh * 0.55; sy = (Math.random() - 0.5) * sh * 0.42; sz = (Math.random() - 0.5) * sh * 0.55; }

@@ -277,7 +277,7 @@ function buildProceduralCar(carDef, mods) {
   for (const x of (isEV ? [] : (two ? tips : [tips[0]]))) {
     const tip = tagPart(add(new THREE.CylinderGeometry(0.065, 0.075, 0.2, 12), exhMat, x, 0.265, -hl + 0.02, Math.PI / 2), 'exhaust', mods.exhaust | 0);
     tip.scale.set(mods.exhaust >= 1 ? 1.15 : 1, 1, mods.exhaust >= 1 ? 1.15 : 1);
-    const fg = new THREE.Group(); fg.position.set(x, 0.265, -hl - 0.07); fg.visible = false; fg.userData.partSlot = 'exhaust'; fg.userData.partValue = 'exhaust:' + (mods.exhaust | 0);
+    const fg = new THREE.Group(); fg.position.set(x, 0.265, -hl - 0.07); fg.visible = false;
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.75, 8), flameMat); fl.rotation.x = -Math.PI / 2; fl.position.z = -0.37; fg.add(fl);
     const fc = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 8), flameCore); fc.rotation.x = -Math.PI / 2; fc.position.z = -0.2; fg.add(fc);
     fg.userData.size = 0.8 + (mods.turbo | 0) * 0.18 + (mods.exhaust | 0) * 0.12;
@@ -568,7 +568,6 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
     const fg = new THREE.Group();
     fg.position.set(anchor.x + dx, isEV ? anchor.y : anchor.y, anchor.z - 0.16);
     fg.visible = false;
-    fg.userData.partSlot = 'exhaust'; fg.userData.partValue = 'exhaust:' + (mods.exhaust | 0);
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.8, 8), flameMat); fl.rotation.x = -Math.PI / 2; fl.position.z = -0.4; fg.add(fl);
     const fc = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.44, 8), flameCore); fc.rotation.x = -Math.PI / 2; fc.position.z = -0.22; fg.add(fc);
     fg.userData.size = 0.85 + (mods.turbo | 0) * 0.08 + (mods.exhaust | 0) * 0.06;

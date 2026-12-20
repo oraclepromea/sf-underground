@@ -9,7 +9,7 @@ import { buildShowroom } from './showroom.js';
 import { disposeCar, buildGlbRigOnly } from './car.js';
 import { openEvents, setEventsTab } from './events.js';
 import { openGarage } from './garage.js';
-import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap } from './play.js';
+import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap, cameraInfo, cameraPanInfo, setCameraPanDragging, addCameraPan } from './play.js';
 import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks, addShake } from './playbase.js';
 import { airPre, airPost, airVisual, airInfo, initAir, setAirCollider } from './air.js'; // PHASE5
 export { startRaceNow, startFreeRoam };
@@ -396,7 +396,7 @@ let screen = 'menu', paused = false;
 export { screen };
 const touch = { left: false, right: false, gas: false, brake: false, hand: false, boost: false };
 const keys = {};
-const KEYMAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, ShiftLeft: 1, ShiftRight: 1, KeyN: 1, KeyR: 1, Escape: 1, KeyM: 1, Digit1: 1, Digit2: 1, Digit3: 1 };
+const KEYMAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, ShiftLeft: 1, ShiftRight: 1, KeyN: 1, KeyQ: 1, KeyE: 1, KeyR: 1, Escape: 1, KeyM: 1, Digit1: 1, Digit2: 1, Digit3: 1 };
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (e.code === 'Enter') e.target.blur(); return; }
   if (KEYMAP[e.code]) e.preventDefault();
@@ -412,13 +412,30 @@ function readInput() {
   let steer = 0;
   if (keys.KeyA || keys.ArrowLeft || touch.left) steer -= 1;
   if (keys.KeyD || keys.ArrowRight || touch.right) steer += 1;
-  return { throttle: !!(keys.KeyW || keys.ArrowUp || touch.gas), brake: !!(keys.KeyS || keys.ArrowDown || touch.brake), steer, handbrake: !!(keys.Space || touch.hand), boost: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyN || touch.boost) };
+  const pan = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+  return { throttle: !!(keys.KeyW || keys.ArrowUp || touch.gas), brake: !!(keys.KeyS || keys.ArrowDown || touch.brake), steer, handbrake: !!(keys.Space || touch.hand), boost: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyN || touch.boost), pan };
 }
 document.querySelectorAll('#touch [data-act]').forEach((btn) => {
   const act = btn.dataset.act;
   const set = (v) => (e) => { e.preventDefault(); touch[act] = v; btn.classList.toggle('down', v); ensureAudio(); };
   btn.addEventListener('pointerdown', set(true)); btn.addEventListener('pointerup', set(false)); btn.addEventListener('pointercancel', set(false)); btn.addEventListener('pointerleave', set(false)); btn.addEventListener('contextmenu', (e) => e.preventDefault());
 });
+// camera pan: drag the mouse (or one finger on the canvas) to look left / right around the car; it springs back on release
+{
+  const cv = $('gl'); let panning = false, lastPanX = 0;
+  cv.addEventListener('pointerdown', (e) => {
+    if (screen !== 'race' || paused) return;
+    panning = true; lastPanX = e.clientX; setCameraPanDragging(true);
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!panning) return;
+    const dx = e.clientX - lastPanX; lastPanX = e.clientX;
+    addCameraPan(-dx * 0.006);
+  });
+  const endPan = () => { if (!panning) return; panning = false; setCameraPanDragging(false); };
+  cv.addEventListener('pointerup', endPan); cv.addEventListener('pointercancel', endPan);
+}
 {
   const gb = $('garage-body'); let dragging = false, lastX = 0;
   gb.addEventListener('pointerdown', (e) => { if (e.target.closest('button, input, .panel')) return; dragging = true; lastX = e.clientX; gb.setPointerCapture(e.pointerId); });
@@ -534,7 +551,7 @@ function boot() {
     get fx() { return fx; },
     setQuality(q) { fx.setQuality(q, true); },
     get race() { return race; },
-    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1) }; },
+    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: cameraPanInfo().available }; },
     get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
     get screen() { return screen; },
     get paused() { return paused; },
