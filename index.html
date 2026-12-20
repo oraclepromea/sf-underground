@@ -23,21 +23,31 @@
       <div id="hud-event">EVENT</div>
       <div id="hud-sub"><span id="hud-pos">1/2</span><span id="hud-cp"></span></div>
       <div id="hud-bar"><i id="hud-bar-fill"></i></div>
-      <div id="nav-row"><span id="navdist"></span><span id="turnwarn"></span></div>
+      <div id="hud-timer">
+        <span class="tlabel">TIME</span>
+        <span id="hud-time">0:00.00</span>
+        <div id="hud-timebar"><i id="hud-timebar-fill"></i></div>
+      </div>
     </div>
-    <div id="hud-tc">
-      <div id="hud-time">0:00.00</div>
-      <div id="boost-tag">NITRO</div>
+    <div id="hud-tc"><div id="boost-tag">NITRO</div></div>
+    <div id="hud-arrow">
+      <span id="hud-arrow-icon" aria-hidden="true"><svg viewBox="0 0 100 100" focusable="false"><defs><linearGradient id="haG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6fcff"/><stop offset=".42" stop-color="#4fdcff"/><stop offset="1" stop-color="#0a7cff"/></linearGradient></defs><path d="M52 18 L90 50 L52 82 L52 65 L18 65 L18 35 L52 35 Z" transform="translate(0,8)" fill="#03163a" opacity=".9"/><path d="M52 10 L92 48 L52 86 L52 66 L16 66 L16 30 L52 30 Z" fill="url(#haG)" stroke="#eafcff" stroke-width="4" stroke-linejoin="round"/><path d="M55 22 L80 46 L55 46 Z" fill="#ffffff" opacity=".4"/></svg></span>
+      <span id="hud-arrow-label"><em>NEXT GATE</em><b id="hud-arrow-dist">0 m</b></span>
     </div>
+    <div id="turnwarn"></div>
+    <div id="turncd"></div>
     <div id="hud-tr">
-      <div id="mm-wrap"><canvas id="minimap" width="168" height="168"></canvas></div>
+      <div id="mm-wrap"><canvas id="hud-map" width="512" height="512" aria-label="Minimap"></canvas><canvas id="minimap" width="168" height="168"></canvas></div>
       <button id="btn-pause" aria-label="Pause">❚❚</button>
     </div>
     <div id="hud-br">
-      <canvas id="tacho" width="360" height="360" aria-hidden="true"></canvas>
       <div id="style"><span id="style-val">$0</span><small id="style-pts">0 PTS</small></div>
+      <div id="speedo-cluster">
+        <canvas id="hud-speedo" width="640" height="640" aria-hidden="true"></canvas>
+        <canvas id="tacho" width="360" height="360" aria-hidden="true"></canvas>
+      </div>
       <div id="speedo"><span id="speed-val">0</span><span class="unit">KM/H</span><span id="gear">N</span></div>
-      <div id="nitro"><span>NITRO</span><div class="bar"><i id="nitro-fill"></i></div></div>
+      <div id="nitro"><span>N₂O</span><div class="bar"><i id="nitro-fill"></i></div></div>
     </div>
     <div id="hud-bl">
       <div id="keys-hint"><b>W A S D</b> DRIVE · <b>SPACE</b> DRIFT · <b>SHIFT</b> NITRO · <b>R</b> RESET · <b>ESC</b> PAUSE</div>
@@ -56,8 +66,6 @@
     </div>
     <div id="combo"><span id="combo-label">COMBO</span><span id="combo-mult">x1</span><div class="cbar"><i id="combo-fill"></i></div></div>
     <div id="popups"></div>
-    <div id="hud-arrow"><span id="hud-arrow-icon">&#x27A4;</span><span id="hud-arrow-label">NEXT GATE <b id="hud-arrow-dist">0 m</b></span></div>
-    <div id="turncd"></div>
     <div id="wrongway">WRONG WAY</div>
     <div id="upgrade" class="hidden">
       <div class="upg-head">
@@ -168,5 +176,7 @@
 <!-- Classic scripts only, so the game runs from file:// with no server and no build step. -->
 <script src="./vendor/three-bundle.js"></script>
 <script src="./game.js"></script>
+<!-- PHASE-2 HUD hook (one line): src/hud.js upgrades the 3D turn sign, speedometer and rotating minimap. -->
+<script src="./src/hud.js"></script>
 </body>
 </html>
