@@ -20,6 +20,7 @@ import { initSoundUI } from './soundui.js'; // PHASE6
 import { initRevTest } from './revtest.js'; // PHASE6
 // CAMERA HOTKEYS: free camera views, orbit/pitch, reset and the saved view.
 import * as camKeys from './camerakeys.js';
+import { initGPS, bindMinimapEvents, updateGPSHUD } from './gps.js';
 
 export const $ = (id) => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -369,6 +370,7 @@ export function updateHUD(inp) {
       if (r.route && r.route.total) hud.bar.style.width = clamp(r.playerS / r.route.total, 0, 1) * 100 + '%';
     }
     drawMinimap();
+    updateGPSHUD();
   }
   drawTacho(kmh, rpm, gear, p.charge, boosting);
 }
@@ -673,3 +675,5 @@ function boot() {
   window.__sfuReady = true;
 }
 boot();
+initGPS();
+bindMinimapEvents($('mm-wrap'));

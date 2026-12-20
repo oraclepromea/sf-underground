@@ -411,3 +411,63 @@ body.day #hud-arrow { background: linear-gradient(180deg, rgba(6, 18, 38, .9), r
 #nitro-fill { display: block; height: 100%; width: 100%; transition: width .08s linear; }
 #nitro.empty .bar { border-color: rgba(255, 90, 110, .7); }
 #nitro.empty #nitro-fill { box-shadow: none; }
+
+/* ======================================================================
+   GPS map + pin (feat/map-gps): full-screen city map overlay opened by
+   double-click / double-tap on the round minimap, and the HUD guide shown
+   after closing (route line on the round minimap + distance + compass).
+   Layout guard: the guide sits below the minimap on desktop and below the
+   timer card on phones, and never overlaps timer, arrow, minimap, speedo
+   or any other HUD box at 1280x720 or 390x844.
+   ====================================================================== */
+#gps-map {
+  position: fixed; inset: 0; z-index: 100; pointer-events: auto;
+  background: #050c16; opacity: 0; visibility: hidden;
+  transition: opacity .12s, visibility .12s;
+}
+#gps-map.open { opacity: 1; visibility: visible; }
+#gps-map-canvas {
+  position: absolute; inset: 0; width: 100vw; height: 100vh;
+  object-fit: cover; display: block; pointer-events: auto; cursor: crosshair;
+}
+.gps-btn {
+  position: absolute; z-index: 101; pointer-events: auto;
+  font: 800 13px/1 "Arial Black", Impact, system-ui, sans-serif; letter-spacing: 1.5px;
+  color: #ffffff; cursor: pointer; border: none; border-radius: 8px;
+  padding: 8px 14px; min-width: 96px; text-align: center;
+  background: rgba(5,10,20,0.78); border: 1.5px solid rgba(80,225,255,0.55);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.55); transition: background .12s, transform .12s;
+}
+.gps-btn:hover, .gps-btn:focus-visible { background: rgba(25,227,255,0.22); transform: translateY(-2px); }
+.gps-close { top: 14px; right: 14px; }
+.gps-clear { top: 62px; right: 14px; }
+#gps-guide {
+  position: fixed; z-index: 12; pointer-events: none;
+  display: none; align-items: center; gap: 10px;
+  right: clamp(14px, 2vw, 24px);
+  top: calc(clamp(12px, 1.6vw, 20px) + clamp(118px, 12vw, 154px) + 8px);
+  padding: 6px 12px; border-radius: 10px;
+  background: rgba(5,10,20,0.72); border: 1px solid rgba(80,225,255,0.4);
+  backdrop-filter: blur(3px);
+}
+#gps-dist {
+  font: 800 15px/1 "Arial Black", Impact, system-ui, sans-serif; letter-spacing: 0.5px;
+  color: #9fe6ff; text-shadow: 0 0 10px rgba(25,227,255,0.6); white-space: nowrap;
+}
+#gps-arrow {
+  width: 30px; height: 30px; flex: 0 0 30px; transform-origin: 50% 50%; line-height: 0;
+  color: #19e3ff; text-shadow: 0 0 10px rgba(25,227,255,0.7);
+}
+#gps-arrow svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 820px), (pointer: coarse) {
+  .gps-close { top: 12px; right: 10px; padding: 6px 10px; min-width: 72px; font-size: 11px; }
+  .gps-clear { top: 52px; right: 10px; padding: 6px 10px; min-width: 72px; font-size: 11px; }
+  #gps-guide {
+    left: 10px; top: 90px; right: auto; max-width: 108px; padding: 5px 9px;
+  }
+  #gps-dist { font-size: 13px; }
+  #gps-arrow { width: 24px; height: 24px; flex: 0 0 24px; }
+}
+@media (max-width: 360px) {
+  #gps-guide { top: 84px; }
+}
