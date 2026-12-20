@@ -16,8 +16,14 @@ const watch = (page, tag) => {
   page.on('pageerror', (e) => errors.push(`[${tag}] ${e.message}`));
 };
 const browser = await chromium.launch(launch);
-// Phase 7: the race intro card holds the countdown until GREEN FLAG; dismiss it so the countdown can run.
-const dismissIntro = (page) => page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });
+// Phase 7: the race intro card holds the countdown until GREEN FLAG. Wait for the card to open (or a free-roam race to run), then dismiss it so the countdown can run.
+const dismissIntro = async (page) => {
+  await page.waitForFunction(() => {
+    const el = document.getElementById('rc-intro');
+    return (el && !el.classList.contains('hidden')) || (window.__sfu.race && window.__sfu.race.state === 'run');
+  }, null, { timeout: 30000 });
+  await page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });
+};
 
 // ------------------------------------------------------------------ desktop
 {
