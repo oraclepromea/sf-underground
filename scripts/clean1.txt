@@ -1,0 +1,44 @@
+// Final road-network cleanup: snap loose way ends onto the nearest road, drop isolated
+// components, and prune dead-end stubs until every way end meets another way. This keeps the
+// drivable network in one piece and removes the detached grids and fragments left by dedupe.
+function cleanWays(ways) {
+  const SNAP = 60.0, LINK = 7.5, CONNECT = 6.0;
+  const makeIndex = (list = ways) => {
+    const cell = 48, segs = [], grid = new Map();
+    list.forEach((w, wi) => {
+      for (let k = 0; k < w.pts.length - 1; k++) {
+        const a = w.pts[k], b = w.pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+        if (len < 0.05) continue;
+        const i = segs.length; segs.push({ wi, ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len });
+        const pad = SNAP, x0 = Math.floor((Math.min(a[0], b[0]) - pad) / cell), x1 = Math.floor((Math.max(a[0], b[0]) + pad) / cell), z0 = Math.floor((Math.min(a[1], b[1]) - pad) / cell), z1 = Math.floor((Math.max(a[1], b[1]) + pad) / cell);
+        for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const key = ii * 100003 + jj; let arr = grid.get(key); if (!arr) grid.set(key, arr = []); arr.push(i); }
+      }
+    });
+    return { cell, segs, grid };
+  };
+  const nearestOther = (idx, p, wi, radius) => {
+    const { cell, segs, grid } = idx;
+    const ci = Math.floor(p[0] / cell), cj = Math.floor(p[1] / cell), rc = Math.ceil(radius / cell);
+    let best = radius + 1e-6, out = null;
+    for (let ii = ci - rc; ii <= ci + rc; ii++) for (let jj = cj - rc; jj <= cj + rc; jj++) {
+      const arr = grid.get(ii * 100003 + jj); if (!arr) continue;
+      for (const si of arr) {
+        const s = segs[si]; if (s.wi === wi) continue;
+        let t = (p[0] - s.ax) * s.ux + (p[1] - s.az) * s.uz; t = Math.max(0, Math.min(s.len, t));
+        const qx = s.ax + s.ux * t, qz = s.az + s.uz * t, d = Math.hypot(p[0] - qx, p[1] - qz);
+        if (d < best) { best = d; out = { d, qx, qz }; }
+      }
+    }
+    return out;
+  };
+  const segDist = (a, b) => {
+    const cross = (ax, az, bx, bz) => ax * bz - az * bx;
+    const d = (px, pz, s) => { const t = Math.max(0, Math.min(s.len, (px - s.ax) * s.ux + (pz - s.az) * s.uz)); return Math.hypot(px - (s.ax + s.ux * t), pz - (s.az + s.uz * t)); };
+    const r1x = b.ax - a.ax, r1z = b.az - a.az, den = cross(a.ux, a.uz, b.ux, b.uz);
+    if (Math.abs(den) > 1e-9) { const t = cross(r1x, r1z, b.ux, b.uz) / den, u = cross(r1x, r1z, a.ux, a.uz) / den; if (t >= 0 && t <= a.len && u >= 0 && u <= b.len) return 0; }
+    return Math.min(d(a.ax, a.az, b), d(a.ax + a.ux * a.len, a.az + a.uz * a.len, b), d(b.ax, b.az, a), d(b.ax + b.ux * b.len, b.az + b.uz * b.len, a));
+  };
+  const compsAndFilter = (cur) => {
+    const idx = makeIndex(cur);
+    const parent = new Int32Array(cur.length).map((_, i) => i);
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
