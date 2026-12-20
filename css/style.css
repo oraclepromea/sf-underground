@@ -9,6 +9,7 @@
   --line: rgba(110, 220, 255, 0.22);
   --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --display: "Arial Black", "Helvetica Neue", Impact, "Segoe UI", sans-serif;
+  --audiobar-w: clamp(300px, 34vw, 420px);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: #eaf2ff; font-family: var(--font); }
@@ -71,7 +72,7 @@ button, input { font-family: inherit; }
 #events { display: flex; flex-direction: column; padding: clamp(12px, 2.5vw, 28px) clamp(12px, 4vw, 56px); gap: 14px;
   background: linear-gradient(180deg, rgba(4, 6, 14, 0.9), rgba(4, 6, 14, 0.78)); backdrop-filter: blur(4px); }
 .panel-head { display: flex; align-items: center; gap: 16px; }
-#events .panel-head, #garage .panel-head { padding-right: 205px; }
+#events .panel-head, #garage .panel-head { margin-right: calc(var(--audiobar-w) + 14px); }
 .panel-head h2 { margin: 0; flex: 1; font: italic 900 clamp(18px, 2.6vw, 30px) var(--display); letter-spacing: 1px; text-transform: uppercase;
   background: linear-gradient(180deg, #fff, #8fe9ff 55%, #19a8dd); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .purse { display: flex; align-items: baseline; gap: 8px; }
@@ -235,7 +236,9 @@ button, input { font-family: inherit; }
 @keyframes pulse { from { opacity: 0.65; } to { opacity: 1; } }
 
 /* ---------------------------------------------------------------- audio bar + loading */
-#audiobar { position: absolute; right: clamp(10px, 2vw, 22px); top: clamp(10px, 2vw, 20px); z-index: 12; display: flex; gap: 8px; }
+#audiobar { position: absolute; right: clamp(10px, 2vw, 22px); top: clamp(10px, 2vw, 20px); z-index: 12; display: flex; justify-content: flex-end; gap: 8px; width: var(--audiobar-w); }
+#audiobar > * { flex: 0 0 auto; }
+#audiobar #btn-music { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .a-chip { cursor: pointer; padding: 8px 13px; font: 800 10.5px var(--display); letter-spacing: 1.4px; color: var(--cyan); background: rgba(8, 12, 24, 0.72);
   border: 1px solid rgba(25, 227, 255, 0.35); border-radius: 999px; backdrop-filter: blur(4px); }
 .a-chip:hover { background: rgba(25, 227, 255, 0.2); color: #fff; }
@@ -278,9 +281,11 @@ button, input { font-family: inherit; }
   #garage-right { grid-row: 3; }
   #garage { overflow: hidden; }
   .swatches { grid-template-columns: repeat(7, 1fr); }
-  #events .panel-head, #garage .panel-head { padding-right: 0; }
+  #events .panel-head, #garage .panel-head { margin-right: 0; }
   #events { padding-bottom: 64px; }
-  #audiobar { top: auto; bottom: 10px; right: 10px; }
+  #audiobar { top: 10px; bottom: auto; right: 10px; left: 10px; width: auto; gap: 5px; }
+  #audiobar .a-chip { padding: 7px 10px; }
+  #menu, #events, #garage { padding-top: 76px; }
   .menu-stats { gap: 6px 16px; }
   .logo .l2 { letter-spacing: -1px; }
   #event-list { grid-template-columns: 1fr; padding-bottom: 58px; }
