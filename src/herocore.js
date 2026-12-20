@@ -320,7 +320,12 @@ function genBuilding(rnd, terrainHeightAt) {
 }
 
 // Generate all buildings for the district
+import { buildDistrict as buildDistrictNew } from './district.js';
 export function buildDistrict(scene, terrainHeight, rndSeed) {
+  return buildDistrictNew(scene, terrainHeight, rndSeed);
+}
+
+function buildDistrictOld(scene, terrainHeight, rndSeed) {
   const root = new THREE.Group();
   root.name = 'hero-district';
   root.frustumCulled = false;

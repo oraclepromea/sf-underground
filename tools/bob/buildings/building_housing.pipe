@@ -1,0 +1,2 @@
+Housing = box(10, 14, 18, z0=0) | bevel(vertical, 0.06, segs=4) | mat("concrete", color=(0.74, 0.74, 0.76))
+render(size=(256,256), spp=16)

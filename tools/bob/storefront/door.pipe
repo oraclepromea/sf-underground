@@ -1,0 +1,2 @@
+Door = box(1.0, 2.2, 0.12, z0=0) | bevel(vertical, 0.02, segs=4) | mat("concrete", color=(0.72, 0.72, 0.74))
+render(size=(256,256), spp=16)
