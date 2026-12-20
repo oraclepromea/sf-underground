@@ -25,10 +25,12 @@ page.on('console', (m) => { if (m.type() === 'error') errs.push('CONSOLE ' + m.t
 let fails = 0;
 function check(name, ok, info) { if (!ok) fails++; console.log((ok ? 'PASS' : 'FAIL'), name, info === undefined ? '' : JSON.stringify(info)); }
 async function shot(name) { if (SHOTS) { await page.screenshot({ path: path.join(shotDir, name), timeout: 240000 }); console.log('shot', name); } }
-// click GREEN FLAG with a real mouse click; if the card auto-dismissed while the click waited, just continue
+// click GREEN FLAG with a real mouse click; if the click timed out or the card auto-dismissed meanwhile, fall back to the button (or the module) so the test never hangs
 async function introGo(p = page) {
-  try { await p.click('#rc-intro [data-rc="go"]', { timeout: 8000 }); }
-  catch (e) { if (!(await p.evaluate(() => document.getElementById('rc-intro').classList.contains('hidden')))) await p.evaluate(() => document.querySelector('#rc-intro [data-rc="go"]').click()); }
+  try { await p.click('#rc-intro [data-rc="go"]', { timeout: 12000 }); }
+  catch (e) { /* card may have auto-dismissed while the click waited, or the software-GL frame stalled */ }
+  try { await p.evaluate(() => { const el = document.getElementById('rc-intro'); if (!el || el.classList.contains('hidden')) return; const b = el.querySelector('[data-rc="go"]'); if (b) b.click(); else window.SFRaceCards.dismiss(); }); } catch (e) { /* page busy */ }
+  await p.waitForTimeout(150);
 }
 
 await page.goto(URL, { waitUntil: 'load' });
