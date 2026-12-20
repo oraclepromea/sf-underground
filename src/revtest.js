@@ -67,7 +67,7 @@ export function initRevTest({ audio, save, cars, carById }) {
   // is slow or the tab is not painting (headless, background tab).
   function tick() {
     const now = performance.now();
-    const dt = Math.min(0.3, Math.max(0.001, (now - (st.last || now)) / 1000)); st.last = now;
+    const dt = Math.min(1.0, Math.max(0.001, (now - (st.last || now)) / 1000)); st.last = now;
     const vis = inGarage();
     if (vis && !st.active) {
       // garage just opened: start on the car shown in the garage (or the player's car)
