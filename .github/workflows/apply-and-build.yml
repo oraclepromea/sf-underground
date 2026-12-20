@@ -1,0 +1,31 @@
+name: Apply bot-races patch and build
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: |
+          set -x
+          for f in scripts/apply-edits-*.mjs; do if [ -f "$f" ]; then node "$f"; fi; done
+          if [ -f scripts/apply-edits-ALL-DONE ]; then rm -f scripts/apply-edits-*.mjs scripts/apply-edits-ALL-DONE; rm -rf scripts/.b64; fi
+          ls -l src/sfworld.js tests/qa/checks/drive.mjs
+          npm ci
+          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/apply-and-build.yml
+          git add -A src tests scripts game.js .github
+          git status --short
+          git commit -m "Apply bot race fixes and rebuild bundle"
+          git push origin "HEAD:refs/heads/fix/bot-races"
