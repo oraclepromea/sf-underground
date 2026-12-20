@@ -82,6 +82,20 @@
       <span class="rh-tag">RADIO</span><span id="radio-hud-title">FOGLINE</span>
       <button id="radio-hud-next" type="button" aria-label="Next track" title="Next track">&#x23ED;</button>
     </div>
+      </div>
+
+  <!-- GPS full-screen city map overlay (feat/map-gps) -->
+  <div id="gps-map" class="gps-map">
+    <canvas id="gps-map-canvas"></canvas>
+    <button id="gps-close" class="gps-btn gps-close" aria-label="Close map">CLOSE</button>
+    <button id="gps-clear" class="gps-btn gps-clear" aria-label="Clear GPS pin">CLEAR PIN</button>
+  </div>
+  <!-- GPS HUD guide: route line is drawn on the #minimap canvas; distance + compass live here -->
+  <div id="gps-guide" class="gps-guide">
+    <div id="gps-dist" class="gps-dist">0 m</div>
+    <div id="gps-arrow" class="gps-arrow" aria-label="Compass toward GPS pin">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L22 22 L2 22 Z" fill="currentColor"/></svg>
+    </div>
   </div>
 
   <!-- ============================ MENU -->
