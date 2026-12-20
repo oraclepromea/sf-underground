@@ -2,6 +2,7 @@
 import * as THREE from './three.js';
 // RENDERFX: renderer, post-processing and quality switch live in ./renderfx.js
 import { createRenderer, createRenderFX } from './renderfx.js';
+import { createRacetime } from './racetime.js';
 import * as D from './data.js';
 import { AudioEngine } from './audio.js';
 import { buildWorld, terrainHeight, surfaceHeight, sfWays } from './world.js';
@@ -9,10 +10,10 @@ import { buildShowroom } from './showroom.js';
 import { disposeCar, buildGlbRigOnly } from './car.js';
 import { openEvents, setEventsTab } from './events.js';
 import { openGarage } from './garage.js';
-import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap, cameraInfo, cameraPanInfo, setCameraPanDragging, addCameraPan } from './play.js';
+import { race, initPlay, startRaceNow as startRaceNowImpl, startFreeRoam as startFreeRoamImpl, updateRace, updateRaceCamera, resetCarOnRoad, clearRace as clearRaceImpl, cameraSnap, cameraInfo, cameraPanInfo, setCameraPanDragging, addCameraPan } from './play.js';
 import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks, addShake } from './playbase.js';
 import { airPre, airPost, airVisual, airInfo, initAir, setAirCollider } from './air.js'; // PHASE5
-export { startRaceNow, startFreeRoam };
+
 import { initGuide, updateGuide } from './guide.js';
 import { initFun, funReset, funPop, funState } from './fun.js';
 import { initSoundUI } from './soundui.js'; // PHASE6
@@ -23,6 +24,7 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
 export const fmtTime = (t) => { if (t == null || !isFinite(t)) return '--:--'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(2)}`; };
 const isMobile = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || innerWidth < 820;
+let racetime = null;
 
 // =================================================================== Save
 const SAVE_KEY = 'sf-underground-save-v1';
@@ -117,6 +119,8 @@ export function setScreen(name) {
   audio.setAmbience(name === 'garage' ? 'garage' : name === 'race' ? 'race' : 'city'); // PHASE6
   // STORY HOOK: tell the standalone story overlay (src/story.js) when another screen takes over.
   if (window.SFStory && typeof window.SFStory.onScreen === 'function') window.SFStory.onScreen(name);
+  // Restore saved daylight when leaving a race screen (menu, events, garage).
+  if (racetime && (name === 'menu' || name === 'events' || name === 'garage') && racetime.active) racetime.restore();
 }
 function setMusicLabel(name) { const el = $('music-name'); if (el) el.textContent = save.music ? ((audio.trackTitle /* PHASE6 */) || D.TRACK_NAMES[name] || '—') : 'MUTED'; }
 export function setMusic(name) { if (audio.ready) audio.play(name); setMusicLabel(name); updateToggleLabels(); }
@@ -152,6 +156,13 @@ function showResults(res, kind, def) {
   $('res-title').textContent = res.title;
   $('res-title').className = res.win ? 'win' : 'lose';
   $('res-sub').textContent = res.sub || '';
+  try {
+    const t = race && race.timeOfDay;
+    if (t) {
+      const cur = $('res-sub').textContent;
+      $('res-sub').textContent = cur ? (cur + ' · ' + String(t).toUpperCase()) : String(t).toUpperCase();
+    }
+  } catch (e) { /* ignore */ }
   $('res-rows').innerHTML = res.rows.map(([k, v]) => `<div class="res-row"><span>${k}</span><b>${v}</b></div>`).join('');
   const box = $('res-buttons'); box.innerHTML = '';
   for (const b of res.buttons) {
@@ -187,8 +198,9 @@ function updateToggleLabels() {
 }
 function toggleMusic() { ensureAudio(); save.music = !save.music; writeSave(); audio.setMusicOn(save.music); updateToggleLabels(); }
 // ---- day / night: night neon is the default; day swaps in the sun, blue sky, haze and real shadows
-function applyDaylight() {
-  const on = !!save.day;
+// Core application of a day/night mode (boolean). Used by both the saved daylight setting and race times.
+function applyDayMode(on) {
+  on = !!on;
   world.setDaylight(on);
   renderer.toneMappingExposure = on ? 0.95 : 1.06;
   const b = $('btn-day');
@@ -199,10 +211,40 @@ function applyDaylight() {
   for (const ch of player.vis?.group?.children || []) if (ch.isSpotLight) ch.intensity = on ? 70 : 500;
   fx.setDaylight(on); // RENDERFX: day/night light, fog, exposure and grade tuning
 }
+function applyDaylight() {
+  applyDayMode(!!save.day);
+}
 function toggleDaylight() {
   ensureAudio(); save.day = !save.day; writeSave(); applyDaylight(); audio.click();
   toast(save.day ? 'DAYLIGHT ON' : 'NIGHT MODE ON');
 }
+// Instantiate race-time controller now that the base day/night apply function exists.
+racetime = createRacetime({ applyDayMode, applySavedDaylight: applyDaylight });
+
+// ---- race time of day wrappers (apply race time on start, restore saved time on clear)
+function startRaceNow(kind, def) {
+  const ret = startRaceNowImpl(kind, def);
+  const t = def && def.timeOfDay;
+  if (t) racetime.apply(t); else racetime.restore();
+  try { if (race) race.timeOfDay = t || null; } catch (e) { /* ignore */ }
+  try {
+    const el = document.getElementById('hud-event');
+    if (el && def && def.name && t) el.textContent = def.name + ' · ' + String(t).toUpperCase();
+  } catch (e) { /* ignore */ }
+  return ret;
+}
+function startFreeRoam() {
+  const ret = startFreeRoamImpl();
+  racetime.restore();
+  try { if (race) race.timeOfDay = null; } catch (e) { /* ignore */ }
+  return ret;
+}
+function clearRace() {
+  const ret = clearRaceImpl();
+  racetime.restore();
+  return ret;
+}
+export { startRaceNow, startFreeRoam, clearRace };
 function toggleSfx() { ensureAudio(); save.sfx = !save.sfx; writeSave(); audio.setSfxOn(save.sfx); updateToggleLabels(); }
 // P0-11: steering sensitivity slider (0.5 = soft, 1.0 = default, 1.5 = sharp), saved in localStorage.
 function syncSteerUI() {
@@ -551,6 +593,8 @@ function boot() {
     get fx() { return fx; },
     setQuality(q) { fx.setQuality(q, true); },
     get race() { return race; },
+    get racetime() { return racetime; },
+    get timeOfDay() { return racetime ? racetime.current : null; },
     get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: cameraPanInfo().available }; },
     get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
     get screen() { return screen; },
