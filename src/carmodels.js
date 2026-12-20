@@ -14,6 +14,9 @@ const waiters = new Map(); // key -> [callback]
 
 // Model spec (key, file, wheels, materials) for a garage car id, or null when the car is procedural only.
 export function modelSpec(carId) {
+  // dataAvailable is set by tools/build-data.mjs once public/models/cars/data/<key>.js exist.
+  // Without those embedded GLBs the game uses the procedural cars and never requests missing scripts.
+  if (!MANIFEST.dataAvailable) return null;
   const key = MANIFEST.cars[carId];
   if (!key || !MANIFEST.models[key]) return null;
   return { key, ...MANIFEST.models[key] };
@@ -62,5 +65,6 @@ export function getModel(key, onReady) {
 
 // Start loading every model in the background (called after the first car is built).
 export function preloadModels() {
+  if (!MANIFEST.dataAvailable) return;
   for (const key of Object.keys(MANIFEST.models)) getModel(key, null);
 }

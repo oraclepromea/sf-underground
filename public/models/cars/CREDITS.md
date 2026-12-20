@@ -12,16 +12,19 @@ Source page: <https://vinish.dev/free-3d-models/realistic-cars>
 Licence: CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/>
 Credit line: "Realistic car models" by vinish.dev (<https://vinish.dev/free-3d-models/>), CC BY 4.0. Modified: simplified, meshopt compressed, textures recompressed.
 
-| File | Original model | Used by |
+The in-game name and number plate of each car must match the real model work below (the source credit).
+The generic vinish.dev models are named after their original model works, not after real car brands.
+
+| File | Original model (source credit) | Used by: in-game name / plate (`id`) |
 | --- | --- | --- |
-| `hot-hatchback.glb` | Hot Hatchback | HONDA CIVIC TYPE R (`kite`) |
-| `sports-coupe.glb` | Rear-Engine Sports Coupe | TOYOTA GR SUPRA (`kaze`) |
-| `muscle-coupe.glb` | Muscle Coupe | FORD MUSTANG GT (`bayline`) |
-| `sport-sedan.glb` | Sport Sedan | BMW M3 COMPETITION (`aurelia`) |
-| `off-roader.glb` | Boxy Off-Roader | RIVIAN R1T (`rivian`) |
-| `grand-tourer.glb` | Grand Tourer | ASTON MARTIN DBS (`vortex`) |
-| `electric-fastback.glb` | Electric Fastback | TESLA MODEL S PLAID (`tesla`) |
-| `supercar.glb` | Mid-Engine Supercar | FERRARI F8 TRIBUTO (`ferrari`) |
+| `hot-hatchback.glb` | Hot Hatchback | HOT HATCHBACK / HATCH 73 (`kite`) |
+| `sports-coupe.glb` | Rear-Engine Sports Coupe | REAR-ENGINE SPORTS COUPE / SPORT 24 (`kaze`) |
+| `muscle-coupe.glb` | Muscle Coupe | MUSCLE COUPE / MUSCLE 68 (`bayline`) |
+| `sport-sedan.glb` | Sport Sedan | SPORT SEDAN / SEDAN 31 (`aurelia`) |
+| `off-roader.glb` | Boxy Off-Roader | BOXY OFF-ROADER / OFFRD 22 (`rivian`) |
+| `grand-tourer.glb` | Grand Tourer | GRAND TOURER / TOURER 12 (`vortex`) |
+| `electric-fastback.glb` | Electric Fastback | ELECTRIC FASTBACK / VOLT 90 (`tesla`) |
+| `supercar.glb` | Mid-Engine Supercar | MID-ENGINE SUPERCAR / MID 8 (`ferrari`) |
 
 ## pedrosoandre/carros (Sketchfab, CC BY 4.0)
 
@@ -29,7 +32,7 @@ Mirror: <https://github.com/pedrosoandre/carros> (licence notes in that repo's `
 
 | File | Original work | Source |
 | --- | --- | --- |
-| `aventador.glb` | Lamborghini Aventador SVJ | <https://github.com/pedrosoandre/carros> |
+| `aventador.glb` | Lamborghini Aventador SVJ | LAMBORGHINI AVENTADOR SVJ / SVJ 63 (`phantom`) · <https://github.com/pedrosoandre/carros> |
 
 Credit line for `aventador.glb`: "Lamborghini Aventador SVJ" from pedrosoandre/carros (Sketchfab, CC BY 4.0). Modified: simplified, meshopt compressed, textures recompressed.
 

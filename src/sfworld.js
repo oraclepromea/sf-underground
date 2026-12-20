@@ -68,7 +68,7 @@ function inRoadMask(x, z) {
     _roadMask = new Set();
     const mark = (x, z) => { const i = Math.floor(x / 24), j = Math.floor(z / 24); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) _roadMask.add((i + a) + ',' + (j + b)); };
     // city streets only (motorways/trunks are bridges and freeways, they keep their own decks)
-    for (const w of sfWays()) {
+    for (const w of rawWays()) {
       if (w.cls < 2 || w.cls > 5) continue;
       for (let k = 0; k < w.pts.length - 1; k++) {
         const a = w.pts[k], b = w.pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(len / 16));
@@ -83,7 +83,7 @@ function bridgeSegs() {
   if (_bridgeSegs) return _bridgeSegs;
   _bridgeSegs = [];
   // motorway / trunk segments that pass over water are bridge decks (Golden Gate Bridge, Bay Bridge and their approaches)
-  for (const w of sfWays()) {
+  for (const w of rawWays()) {
     if (w.cls > 1) continue;
     for (let k = 0; k < w.pts.length - 1; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
@@ -132,20 +132,158 @@ export function terrainMeshY(x, z) {
 
 // ---------------------------------------------------------------- road classes
 export const ROAD_W = [26, 21, 22, 17, 14, 12, 10]; // full width in metres (real width x ~1.4 for racing)
-const WALK_W = 3.2;
+export const WALK_W_SF = 3.2;
+const WALK_W = WALK_W_SF;
+const ROAD_LIFT = 0.1, WALK_LIFT = 0.22, SIDEWALK_HW = WALK_W_SF;
 
-let _ways = null;
-export function sfWays() {
-  if (_ways) return _ways;
-  _ways = [];
+// ---- road surface index: the road ribbon is drawn 0.1 m above terrainHeight and the sidewalk 0.22 m above it.
+// surfaceHeight(x, z) returns the real top surface so cars, props and wheels sit ON the road / sidewalk / terrain.
+let _surfGrid = null;
+function surfaceIndex() {
+  if (_surfGrid) return _surfGrid;
+  const cell = 40, grid = new Map();
+  for (const w of sfWays()) {
+    const hw = ROAD_W[w.cls] / 2;
+    for (let i = 0; i < w.pts.length - 1; i++) {
+      const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 0.5) continue;
+      const seg = { ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len, hw, walk: w.cls >= 1 };
+      const pad = hw + WALK_W;
+      const x0 = Math.floor((Math.min(a[0], b[0]) - pad) / cell), x1 = Math.floor((Math.max(a[0], b[0]) + pad) / cell), z0 = Math.floor((Math.min(a[1], b[1]) - pad) / cell), z1 = Math.floor((Math.max(a[1], b[1]) + pad) / cell);
+      for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const k = ii + ',' + jj; let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(seg); }
+    }
+  }
+  _surfGrid = { cell, grid };
+  return _surfGrid;
+}
+// Height of the drivable / walkable top surface at (x, z): road ribbon, sidewalk, or the base terrain. Per-way
+// y is interpolated along the nearest segment exactly like the ribbon mesh, so the car never sinks or floats.
+export function surfaceHeight(x, z) {
+  const { cell, grid } = surfaceIndex();
+  const arr = grid.get(Math.floor(x / cell) + ',' + Math.floor(z / cell));
+  let best = terrainHeight(x, z), bestD = Infinity, bestY = best;
+  if (arr) {
+    for (const seg of arr) {
+      let t = (x - seg.ax) * seg.ux + (z - seg.az) * seg.uz;
+      t = Math.max(0, Math.min(seg.len, t));
+      const px = seg.ax + seg.ux * t, pz = seg.az + seg.uz * t;
+      const d = Math.hypot(x - px, z - pz);
+      let off = 0;
+      if (d <= seg.hw + 0.01) off = ROAD_LIFT;
+      else if (seg.walk && d <= seg.hw + WALK_W) off = WALK_LIFT;
+      else continue;
+      const y = terrainHeight(px, pz) + off;
+      if (y > best || (d < bestD && y >= best - 0.01)) { if (y > bestY || d < bestD) { bestY = y; bestD = d; } }
+      if (y > best) best = y;
+    }
+  }
+  return best;
+}
+
+let _ways = null, _rawWays = null;
+function parseRawWays() {
+  const out = [];
   for (const raw of SF_WAYS) {
     const cls = raw[0], name = SF_NAMES[raw[1] - 1] || null;
     let px = raw[2], pz = raw[3]; const pts = [[px, pz]];
     for (let i = 4; i < raw.length; i += 2) { px += raw[i]; pz += raw[i + 1]; pts.push([px, pz]); }
-    _ways.push({ cls, name, pts });
+    out.push({ cls, name, pts });
   }
+  return out;
+}
+// Un-deduplicated ways: used only by the terrain masks (safe: they can only lower the terrain further).
+function rawWays() { return _rawWays || (_rawWays = parseRawWays()); }
+export function sfWays() {
+  if (_ways) return _ways;
+  _ways = parseRawWays();
+  dedupeWays(_ways);
   healWays(_ways);
+  dedupeWays(_ways);
   return _ways;
+}
+// Remove duplicate / retraced road ways: OSM extracts and healed connectors can lay a second ribbon on top of an
+// existing street, which causes z-fighting "double decks". Any portion of a way that runs within 5 m of a kept way
+// with a similar heading (parallel, not a crossing) is dropped; the rest of the way is kept as its own run.
+function dedupeWays(ways) {
+  const lenOf = (w) => { let l = 0; for (let i = 0; i < w.pts.length - 1; i++) l += Math.hypot(w.pts[i + 1][0] - w.pts[i][0], w.pts[i + 1][1] - w.pts[i][1]); return l; };
+  const order = ways.map((w, i) => ({ w, i, len: lenOf(w) })).filter((x) => x.len > 0.5).sort((a, b) => (a.w.cls - b.w.cls) || (b.len - a.len));
+  const cell = 48, grid = new Map();
+  const segDist = (x, z, ux, uz) => {
+    let best = 1e9;
+    const ci = Math.floor(x / cell), cj = Math.floor(z / cell);
+    for (let ii = ci - 1; ii <= ci + 1; ii++) for (let jj = cj - 1; jj <= cj + 1; jj++) {
+      const arr = grid.get(ii + ',' + jj); if (!arr) continue;
+      for (const sg of arr) {
+        if (Math.abs(ux * sg.uz - uz * sg.ux) > 0.28) continue; // crossing road, keep
+        let t = (x - sg.ax) * sg.ux + (z - sg.az) * sg.uz; t = Math.max(0, Math.min(sg.len, t));
+        const d = Math.hypot(x - (sg.ax + sg.ux * t), z - (sg.az + sg.uz * t));
+        if (d < best) best = d;
+      }
+    }
+    return best;
+  };
+  const addWay = (w) => {
+    const pts = w.pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.5) continue;
+      const sg = { ax: a[0], az: a[1], ux: dx / l, uz: dz / l, len: l };
+      const x0 = Math.floor((Math.min(a[0], b[0]) - 7) / cell), x1 = Math.floor((Math.max(a[0], b[0]) + 7) / cell), z0 = Math.floor((Math.min(a[1], b[1]) - 7) / cell), z1 = Math.floor((Math.max(a[1], b[1]) + 7) / cell);
+      for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const k = ii + ',' + jj; let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(sg); }
+    }
+  };
+  const out = [];
+  for (const o of order) {
+    const w = o.w, pts = w.pts;
+    let anyNear = false;
+    const segInfo = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.2) { segInfo.push(null); continue; }
+      const ux = dx / l, uz = dz / l, n = Math.max(1, Math.ceil(l / 4));
+      const near = [];
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n, nr = segDist(a[0] + dx * t, a[1] + dz * t, ux, uz) < 6.0;
+        near.push(nr); if (nr) anyNear = true;
+      }
+      segInfo.push({ a, b, dx, dz, l, n, near });
+    }
+    if (!anyNear) { out.push(w); addWay(w); continue; }
+    const ptAt = (sg, t) => [sg.a[0] + sg.dx * t, sg.a[1] + sg.dz * t];
+    let cur = [];
+    const flush = () => {
+      if (cur.length >= 2) {
+        let rl = 0; for (let i = 0; i < cur.length - 1; i++) rl += Math.hypot(cur[i + 1][0] - cur[i][0], cur[i + 1][1] - cur[i][1]);
+        if (rl > 6) { const nw = { cls: w.cls, name: w.name, pts: cur }; if (w.healed) nw.healed = true; out.push(nw); addWay(nw); }
+      }
+      cur = [];
+    };
+    for (const sg of segInfo) {
+      if (!sg) continue;
+      const { n, near } = sg;
+      if (near.every((x) => x)) { flush(); continue; }
+      if (near.every((x) => !x)) {
+        if (!cur.length) cur.push([sg.a[0], sg.a[1]]);
+        cur.push([sg.b[0], sg.b[1]]);
+        continue;
+      }
+      // mixed segment: keep the non-near runs, cut exactly at the near boundaries
+      let k = 0;
+      while (k < n) {
+        if (near[k]) { k++; continue; }
+        let k1 = k; while (k1 < n && !near[k1]) k1++;
+        const startP = ptAt(sg, k / n), endP = ptAt(sg, k1 / n);
+        if (k === 0) {
+          if (!cur.length) cur.push(startP);
+          cur.push(endP);
+        } else {
+          flush(); cur = [startP, endP];
+        }
+        if (k1 < n) flush();
+        k = k1;
+      }
+    }
+    flush();
+  }
+  ways.length = 0;
+  for (const w of out) ways.push(w);
 }
 // The baked OSM data splits ways into tiles, which leaves short gaps where a road is cut at a junction.
 // Close those gaps with straight connector segments so the road ribbon, the road corridor and the building
@@ -488,7 +626,7 @@ export function buildWorld(renderer, opts = {}) {
         while (s < len) {
           const t = s / len, x = a[0] + dx * t, z = a[1] + dz * t, nx = -dz / len, nz = dx / len, o = (hw + 0.9) * side;
           const lx = x + nx * o, lz = z + nz * o;
-          if (terrainHeight(lx, lz) > 0.2) lampSpots.push([lx, lz, -side * nx, -side * nz]);
+          if (terrainHeight(lx, lz) > 0.5 && landFactor(lx, lz) > 0.65) lampSpots.push([lx, lz, -side * nx, -side * nz]);
           side = -side; s += 62;
         }
         acc = s - len;
@@ -564,7 +702,7 @@ export function buildWorld(renderer, opts = {}) {
     }
     return false;
   };
-  const placeBuilding = (o) => { const k = Math.floor(o.cx / OCC) + ',' + Math.floor(o.cz / OCC); let arr = occ.get(k); if (!arr) occ.set(k, arr = []); arr.push(o); buildingBoxes.push({ x: o.cx, z: o.cz, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, hw2: o.hw2, hd2: o.hd2, hx: o.hx, hz: o.hz, h: o.h }); };
+  const placeBuilding = (o) => { const k = Math.floor(o.cx / OCC) + ',' + Math.floor(o.cz / OCC); let arr = occ.get(k); if (!arr) occ.set(k, arr = []); arr.push(o); buildingBoxes.push({ x: o.cx, z: o.cz, ax: o.ax, az: o.az, bx: o.bx, bz: o.bz, hw2: o.hw2, hd2: o.hd2, hx: o.hx, hz: o.hz, h: o.h, yBase: o.yBase, top: o.top, landMin: o.landMin, hMin: o.hMin, hMax: o.hMax }); };
   const reserved = [[37.7952, -122.4028, 46], [37.7897, -122.3967, 44], [37.8024, -122.4058, 40], [37.7955, -122.3937, 76], [37.7909, -122.4054, 30], [37.7762, -122.4326, 68], [37.7793, -122.4193, 72], [37.8029, -122.4483, 62], [37.7890, -122.3960, 60], [37.7860, -122.3890, 40], [37.8092, -122.4100, 40]].map(([lat, lon, r]) => { const [x, z] = LL(lat, lon); return [x, z, r]; });
   const nearReserved = (x, z) => { for (const [rx, rz, rr] of reserved) if (Math.hypot(x - rx, z - rz) < rr) return true; return false; };
   const DOWN = LL(37.7905, -122.4010);
@@ -582,9 +720,9 @@ export function buildWorld(renderer, opts = {}) {
           const bw = 9 + rnd() * 11, bd = 11 + rnd() * 7;
           const t = (s + bw / 2) / len; s += bw + 1.5 + rnd() * 3;
           if (t > 1) break;
-          const cx = a[0] + dx * t + nx * side * (hw + WALK_W + bd / 2 + 0.4), cz = a[1] + dz * t + nz * side * (hw + WALK_W + bd / 2 + 0.4);
+          const cx = a[0] + dx * t + nx * side * (hw + WALK_W + bd / 2 + 2.6), cz = a[1] + dz * t + nz * side * (hw + WALK_W + bd / 2 + 2.6);
           if (cx < TB.x0 + 220 || cx > TB.x1 - 220 || cz < TB.z0 + 220 || cz > TB.z1 - 220) continue;
-          if (terrainHeight(cx, cz) < 0.6 || nearReserved(cx, cz)) continue;
+          if (terrainHeight(cx, cz) < 0.6 || landFactor(cx, cz) < 0.6 || nearReserved(cx, cz)) continue;
           const axC = ux, azC = uz, bxC = nx * side, bzC = nz * side;
           // the front face sits 0.4 m behind the sidewalk; only reject when the footprint overlaps a road corridor
           // (negative margin = allowed to touch the kerb line), so street walls can be continuous.
@@ -602,16 +740,23 @@ export function buildWorld(renderer, opts = {}) {
           else if (dd < 1050) { hMin = 14 + rnd() * 10; hMax = 26 + rnd() * 26; kind = rnd() < 0.5 ? 'concrete' : 'brick'; }
           else if (dd < 1900) { hMin = 9 + rnd() * 5; hMax = 16 + rnd() * 10; kind = kinds[(rnd() * kinds.length) | 0]; }
           else { hMin = 7 + rnd() * 3; hMax = 11 + rnd() * 6; kind = rnd() < 0.6 ? 'stucco' : 'brick'; }
-          const h = hMin + rnd() * (hMax - hMin);
+          let h = hMin + rnd() * (hMax - hMin);
           if (h > 30 && !dist) kind = rnd() < 0.74 ? 'tower' : (rnd() < 0.5 ? 'concrete' : 'brick');
           const bucket = dist ? dist.bucket : kind;
           if (kind === 'tower' && bucket === 'tower' && rnd() < 0.35) kind = 'tower2';
           const ax = ux, az = uz, bx = nx * side, bz = nz * side, hw2 = bw / 2, hd2 = bd / 2;
           const P = (su, sv) => [cx + ax * su * hw2 + bx * sv * hd2, cz + az * su * hw2 + bz * sv * hd2];
           const c00 = P(-1, -1), c10 = P(1, -1), c11 = P(1, 1), c01 = P(-1, 1);
-          // sit the base below the lowest corner so buildings on hills never float on the downhill side
-          const yBase = Math.min(terrainHeight(cx, cz), terrainHeight(c00[0], c00[1]), terrainHeight(c10[0], c10[1]), terrainHeight(c11[0], c11[1]), terrainHeight(c01[0], c01[1])) - 0.8, top = yBase + h;
-          placeBuilding({ cx, cz, ax, az, bx, bz, hw2, hd2, h });
+          // every corner must be on land above the waterline: no building may stand in the bay or on a floating pad
+          const cornerH = [terrainHeight(c00[0], c00[1]), terrainHeight(c10[0], c10[1]), terrainHeight(c11[0], c11[1]), terrainHeight(c01[0], c01[1]), terrainHeight(cx, cz)];
+          const cornerLand = [landFactor(c00[0], c00[1]), landFactor(c10[0], c10[1]), landFactor(c11[0], c11[1]), landFactor(c01[0], c01[1]), landFactor(cx, cz)];
+          if (Math.min(...cornerH) < 0.45 || Math.min(...cornerLand) < 0.55) continue;
+          // raw base height (not the lifted surface) so the base sits on the ground and never floats on a downhill side
+          const raw = (px, pz) => terrainHeight(px, pz);
+          const yBase = Math.min(...cornerH) - 0.8;
+          h = Math.max(h, Math.max(...cornerH) - yBase + 2.0);
+          const top = yBase + h;
+          placeBuilding({ cx, cz, ax, az, bx, bz, hw2, hd2, h, yBase, top, landMin: Math.min(...cornerLand), hMin: Math.min(...cornerH), hMax: Math.max(...cornerH) });
           const B = city[bucket] || city[kind];
           const wall = (p, q, nX, nZ, uw) => {
             // edge direction must be n x up rotated: e = (nz, -nx)
@@ -687,7 +832,7 @@ export function buildWorld(renderer, opts = {}) {
       const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 12) continue;
       const t = rnd(), x = a[0] + dx * t, z = a[1] + dz * t, nx = -dz / len, nz = dx / len, side = rnd() < 0.5 ? 1 : -1;
       const off = side * (hw + 0.9 + rnd() * 1.8), px = x + nx * off, pz = z + nz * off;
-      if (terrainHeight(px, pz) < 0.6) continue;
+      if (terrainHeight(px, pz) < 0.6 || landFactor(px, pz) < 0.65) continue;
       const r = rnd();
       if (r < 0.09) hyd.push([px, pz]);
       else if (r < 0.18) bins.push([px, pz]);
@@ -728,7 +873,8 @@ export function buildWorld(renderer, opts = {}) {
   }
 
   // ---- landmarks at their real coordinates
-  const lm = addLandmarks({ scene, addBox, addCircle });
+  const bridges = bridgeCorridors();
+  const lm = addLandmarks({ scene, addBox, addCircle, bridges });
 
   // ---- minimap: full-city top-down map drawn once
   const MM = { x0: -9000, x1: 5000, z0: -6600, z1: 6700, size: 1024 };
@@ -789,12 +935,94 @@ export function buildWorld(renderer, opts = {}) {
       for (let i = 0; i < poolLights.length; i++) { const l = poolLights[i], p = best[i] ? best[i][1] : null; if (p && !dayMode) { l.position.set(p[0], p[1] + 7, p[2]); l.intensity = 34; } else { l.intensity = 0; l.position.set(0, -100, 0); } }
     }
   }
-  return { scene, terrainHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight };
+  // ---- map sanity report (used by tests/p0-7-map-sanity.mjs): road overlap, floating buildings, water props, bridges
+  function mapCheck() {
+    let floatingBuildings = 0, waterBuildings = 0;
+    for (const b of buildingBoxes) {
+      if (b.yBase === undefined) { floatingBuildings++; continue; }
+      if (b.yBase > b.hMin + 0.05) floatingBuildings++;
+      if (b.landMin !== undefined && b.landMin < 0.5) waterBuildings++;
+    }
+    let waterProps = 0, propsTotal = 0;
+    for (const [x, z] of [...hyd, ...bins, ...peds.map((p) => [p[0], p[1]]), ...lampSpots.map((l) => [l[0], l[1]])]) {
+      propsTotal++;
+      if (terrainHeight(x, z) < 0.3 || landFactor(x, z) < 0.5) waterProps++;
+    }
+    // road-over-road overlap: sample every non-healed way and count samples that sit on another way of similar heading
+    const segs = [];
+    for (const w of wayList) {
+      if (w.healed) continue;
+      const hw = ROAD_W[w.cls] / 2;
+      for (let i = 0; i < w.pts.length - 1; i++) {
+        const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 12) continue;
+        segs.push({ w, ax: a[0], az: a[1], ux: dx / l, uz: dz / l, len: l, hw });
+      }
+    }
+    let overlapPairs = 0; const overlapList = [];
+    const cg = new Map(), cell2 = 64;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const x0 = Math.floor((Math.min(s.ax, s.ax + s.ux * s.len) - s.hw) / cell2), x1 = Math.floor((Math.max(s.ax, s.ax + s.ux * s.len) + s.hw) / cell2);
+      const z0 = Math.floor((Math.min(s.az, s.az + s.uz * s.len) - s.hw) / cell2), z1 = Math.floor((Math.max(s.az, s.az + s.uz * s.len) + s.hw) / cell2);
+      for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = a + ',' + b; let arr = cg.get(k); if (!arr) cg.set(k, arr = []); arr.push(s); }
+    }
+    const seenPair = new Set();
+    for (const s of segs) {
+      const arr = cg.get(Math.floor(s.ax / cell2) + ',' + Math.floor(s.az / cell2));
+      if (!arr) continue;
+      for (const o of arr) {
+        if (o === s || o.w === s.w) continue;
+        const par = Math.abs(s.ux * o.uz - s.uz * o.ux);
+        if (par > 0.06) continue; // crossing roads are fine; only parallel overlaps z-fight
+        // sample s along its length: distance to o's centreline
+        let ov = 0, cnt = 0;
+        const n = Math.max(2, Math.ceil(s.len / 12));
+        for (let k = 0; k < n; k++) { const t = s.len * (k + 0.5) / n, px = s.ax + s.ux * t, pz = s.az + s.uz * t; let q = (px - o.ax) * o.ux + (pz - o.az) * o.uz; q = Math.max(0, Math.min(o.len, q)); const d = Math.hypot(px - (o.ax + o.ux * q), pz - (o.az + o.uz * q)); cnt++; if (d < Math.min(s.hw, o.hw) * 0.45) ov++; }
+        if (cnt && ov / cnt > 0.35) { const key = s.w.pts[0][0] + ',' + s.w.pts[0][1] + '|' + o.w.pts[0][0] + ',' + o.w.pts[0][1]; if (!seenPair.has(key)) { seenPair.add(key); overlapPairs++; if (overlapList.length < 10) overlapList.push({ a: s.w.name, b: o.w.name, ax: Math.round(s.ax), az: Math.round(s.az), bx: Math.round(o.ax), bz: Math.round(o.az), frac: +(ov / cnt).toFixed(2), alen: s.len, blen: o.len }); } }
+      }
+    }
+    return {
+      roads: wayList.length, buildings: buildingBoxes.length, floatingBuildings, waterBuildings, overlapPairs, overlapList,
+      propsTotal, waterProps, bridges: bridges.map((b) => ({ ax: b.A[0], az: b.A[1], bx: b.B[0], bz: b.B[1], len: b.len, deckY: b.deckY, wayClass: b.cls, pts: b.pts ? b.pts.map((q) => [q[0], q[1]]) : [[b.A[0], b.A[1]], [b.B[0], b.B[1]]] })),
+    };
+  }
+  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck };
+}
+
+// Bridge corridors derived from the real motorway / trunk road ways that cross water, so the bridge visuals,
+// colliders and the drivable deck all share the exact road centreline.
+function bridgeCorridors() {
+  const cands = [];
+  for (const w of sfWays()) {
+    if (w.cls > 1 || !w.pts || w.pts.length < 2) continue;
+    let len = 0, over = 0, segs = 0;
+    for (let i = 0; i < w.pts.length - 1; i++) {
+      const a = w.pts[i], b = w.pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); len += l; segs++;
+      let wet = 0; for (const t of [0.25, 0.5, 0.75]) if (landFactor(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < 0.85) wet++;
+      if (wet >= 2) over++;
+    }
+    if (len > 500 && over >= 2) {
+      const A = w.pts[0], B = w.pts[w.pts.length - 1];
+      let deckY = 0, n = 0;
+      for (let k = 1; k < 9; k++) { const t = k / 9; deckY += terrainHeight(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t); n++; }
+      cands.push({ A, B, pts: w.pts.map((q) => [q[0], q[1]]), len, cls: w.cls, over, deckY: deckY / n + 0.1 });
+    }
+  }
+  cands.sort((a, b) => (b.over - a.over) || (b.len - a.len));
+  const out = [];
+  for (const c of cands) {
+    const cx = (c.A[0] + c.B[0]) / 2, cz = (c.A[1] + c.B[1]) / 2;
+    if (out.some((o) => Math.hypot((o.A[0] + o.B[0]) / 2 - cx, (o.A[1] + o.B[1]) / 2 - cz) < 400)) continue;
+    out.push(c);
+    if (out.length >= 2) break;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- landmarks
-function addLandmarks({ scene, addBox, addCircle }) {
+function addLandmarks({ scene, addBox, addCircle, bridges }) {
   const root = new THREE.Group(); root.name = 'landmarks'; scene.add(root);
+  const bGG = (bridges && bridges[0]) || null, bBB = (bridges && bridges[1]) || null;
   const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; root.add(m); return m; };
   const boxM = (hex, extra = {}) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.75, metalness: 0.1, envMapIntensity: 0.5, ...extra });
   const glowM = (hex, k = 2.2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), toneMapped: false });
@@ -885,56 +1113,75 @@ function addLandmarks({ scene, addBox, addCircle }) {
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3; add(new THREE.CylinderGeometry(1.1, 1.2, 14, 8), boxM(0xa9a08a), x + Math.cos(a) * 30, y + 7, z + Math.sin(a) * 30); }
     addCircle(x, z, 22);
   }
-  // Golden Gate Bridge
+  // Follows a road polyline: frame at fraction t (arc length) gives point, tangent (ux,uz) and left normal (nx,nz).
+  const roadFrame = (pts) => {
+    const cum = [0];
+    for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+    const total = cum[cum.length - 1] || 1;
+    const at = (t) => {
+      const d = Math.max(0, Math.min(1, t)) * total;
+      let i = 0; while (i < pts.length - 2 && cum[i + 1] < d) i++;
+      const segL = cum[i + 1] - cum[i] || 1, u = Math.max(0, Math.min(1, (d - cum[i]) / segL));
+      const ax = pts[i][0], az = pts[i][1], bx = pts[i + 1][0], bz = pts[i + 1][1];
+      const ux = (bx - ax) / segL, uz = (bz - az) / segL;
+      return { x: ax + (bx - ax) * u, z: az + (bz - az) * u, ux, uz, nx: -uz, nz: ux };
+    };
+    return { total, at, pt: (t, off, y) => { const f = at(t); return [f.x + f.nx * off, y, f.z + f.nz * off]; } };
+  };
+  // Golden Gate Bridge (aligned to the real drivable road corridor when the road data provides one)
   {
-    const A = GG_A, B = GG_B, dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
+    const path = bGG && bGG.pts && bGG.pts.length > 1 ? bGG.pts : [GG_A, GG_B];
+    const L = bGG ? bGG.len : Math.hypot(GG_B[0] - GG_A[0], GG_B[1] - GG_A[1]);
+    const F = roadFrame(path), pt = F.pt;
     const orange = boxM(0xb33a22, { roughness: 0.55, metalness: 0.25 });
-    const deckY = 8.2, towerH = 62;
-    const pt = (t, off, y) => [A[0] + dx * t + nx * off, y, A[1] + dz * t + nz * off];
+    const deckY = bGG ? bGG.deckY : 8.2, towerH = 62;
     for (const tt of [0.34, 0.68]) {
+      const fr = F.at(tt);
       for (const off of [-11.5, 11.5]) {
-        const p = pt(tt, off, 0); add(new THREE.BoxGeometry(5.6, towerH + 14, 5.6), orange, p[0], p[1] + (towerH + 14) / 2, p[2], Math.atan2(ux, uz));
+        const p = pt(tt, off, 0); add(new THREE.BoxGeometry(5.6, towerH + 14, 5.6), orange, p[0], p[1] + (towerH + 14) / 2, p[2], Math.atan2(fr.ux, fr.uz));
         addBox(p[0], p[2], 3.5, 3.5);
       }
-      for (const hh of [22, 40, 56, 68]) { const p = pt(tt, 0, 0); add(new THREE.BoxGeometry(5.2, 3.2, 24), orange, p[0], hh, p[2], Math.atan2(ux, uz) + Math.PI / 2); }
+      for (const hh of [22, 40, 56, 68]) { const p = pt(tt, 0, 0); add(new THREE.BoxGeometry(5.2, 3.2, 24), orange, p[0], hh, p[2], Math.atan2(fr.ux, fr.uz) + Math.PI / 2); }
       const top = pt(tt, 0, towerH + 12); add(new THREE.SphereGeometry(1.0, 8, 6), glowM(0xff3020, 2.2), top[0], top[1], top[2]);
     }
-    const cablePts = (off) => {
-      const pts = [];
-      for (let i = 0; i <= 40; i++) {
-        const t = i / 40;
-        let y;
-        if (t < 0.34) y = deckY + 3 + (towerH + 10 - deckY - 3) * Math.pow(t / 0.34, 1.5);
-        else if (t > 0.68) y = deckY + 3 + (towerH + 10 - deckY - 3) * Math.pow((1 - t) / 0.32, 1.5);
-        else { const u = (t - 0.34) / 0.34; y = towerH + 10 - 38 * Math.sin(Math.PI * u); }
-        pts.push(new THREE.Vector3(...pt(t, off, y)));
-      }
-      return new THREE.CatmullRomCurve3(pts);
+    const cableY = (t) => {
+      if (t < 0.34) return deckY + 3 + (towerH + 10 - deckY - 3) * Math.pow(t / 0.34, 1.5);
+      if (t > 0.68) return deckY + 3 + (towerH + 10 - deckY - 3) * Math.pow((1 - t) / 0.32, 1.5);
+      const u = (t - 0.34) / 0.34; return towerH + 10 - 38 * Math.sin(Math.PI * u);
     };
     for (const off of [-11.5, 11.5]) {
-      add(new THREE.TubeGeometry(cablePts(off), 48, 0.6, 5, false), orange, 0, 0, 0);
+      const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40; pts.push(new THREE.Vector3(...pt(t, off, cableY(t)))); }
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.6, 5, false), orange, 0, 0, 0);
       for (let i = 1; i < 20; i++) {
-        const t = i / 20; let y;
-        if (t < 0.34) y = deckY + 3 + (towerH + 10 - deckY - 3) * Math.pow(t / 0.34, 1.5);
-        else if (t > 0.68) y = deckY + 3 + (towerH + 10 - deckY - 3) * Math.pow((1 - t) / 0.32, 1.5);
-        else { const u = (t - 0.34) / 0.34; y = towerH + 10 - 38 * Math.sin(Math.PI * u); }
+        const t = i / 20, y = cableY(t);
         const p = pt(t, off, (y + deckY) / 2); add(new THREE.BoxGeometry(0.28, y - deckY, 0.28), orange, p[0], p[1], p[2]);
       }
     }
-    // deck lamps
     for (let i = 1; i < 26; i++) { const t = i / 26; for (const off of [-10.5, 10.5]) { const p = pt(t, off, deckY + 5.5); add(new THREE.BoxGeometry(1.3, 0.5, 1.3), glowM(0xffd9a0, 2.4), p[0], p[1], p[2]); } }
-  }
-  // Bay Bridge (double span + LED sculpture)
-  {
-    const A = BB_A, B = BB_B, dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
-    const steel = boxM(0x8d949c, { roughness: 0.5, metalness: 0.5 });
-    const deckY = 10.2, towerH = 58;
-    const pt = (t, off, y) => [A[0] + dx * t + nx * off, y, A[1] + dz * t + nz * off];
-    for (const tt of [0.28, 0.62]) {
-      for (const off of [-12, 12]) { const p = pt(tt, off, 0); add(new THREE.BoxGeometry(5.4, towerH + 14, 5.4), steel, p[0], p[1] + (towerH + 14) / 2, p[2], Math.atan2(ux, uz)); addBox(p[0], p[2], 3.4, 3.4); }
-      for (const hh of [24, 42, 58, 66]) { const p = pt(tt, 0, 0); add(new THREE.BoxGeometry(4.8, 3.0, 25), steel, p[0], hh, p[2], Math.atan2(ux, uz) + Math.PI / 2); }
+    // deck edge barriers follow the real road centreline and leave a curb-free mouth at both ends
+    const halfW = (bGG ? ROAD_W[bGG.cls] : ROAD_W[0]) / 2;
+    for (let i = 0; i < 24; i++) {
+      const t = 0.05 + (i / 23) * 0.9;
+      if (t < 0.08 || t > 0.92) continue;
+      const fr = F.at(t);
+      for (const off of [-(halfW + 0.5), halfW + 0.5]) {
+        const p = pt(t, off, deckY);
+        addBox(p[0], p[2], 20, 20, fr.ux, fr.uz, Math.max(6, L / 34), 0.35);
+      }
     }
-    // main cable + LED lights
+  }
+  // Bay Bridge (double span + LED sculpture, aligned to the real drivable road corridor)
+  {
+    const path = bBB && bBB.pts && bBB.pts.length > 1 ? bBB.pts : [BB_A, BB_B];
+    const L = bBB ? bBB.len : Math.hypot(BB_B[0] - BB_A[0], BB_B[1] - BB_A[1]);
+    const F = roadFrame(path), pt = F.pt;
+    const steel = boxM(0x8d949c, { roughness: 0.5, metalness: 0.5 });
+    const deckY = bBB ? bBB.deckY : 10.2, towerH = 58;
+    for (const tt of [0.28, 0.62]) {
+      const fr = F.at(tt);
+      for (const off of [-12, 12]) { const p = pt(tt, off, 0); add(new THREE.BoxGeometry(5.4, towerH + 14, 5.4), steel, p[0], p[1] + (towerH + 14) / 2, p[2], Math.atan2(fr.ux, fr.uz)); addBox(p[0], p[2], 3.4, 3.4); }
+      for (const hh of [24, 42, 58, 66]) { const p = pt(tt, 0, 0); add(new THREE.BoxGeometry(4.8, 3.0, 25), steel, p[0], hh, p[2], Math.atan2(fr.ux, fr.uz) + Math.PI / 2); }
+    }
     const cat = (t) => {
       if (t < 0.28) return deckY + 3 + (towerH + 8 - 3 - deckY) * Math.pow(t / 0.28, 1.5);
       if (t > 0.62) return deckY + 3 + (towerH + 8 - 3 - deckY) * Math.pow((1 - t) / 0.38, 1.5);
@@ -950,6 +1197,16 @@ function addLandmarks({ scene, addBox, addCircle }) {
       const p = pt(t, 0, y - 0.3);
       add(new THREE.BoxGeometry(2.2, 0.45, 2.2), glowM(cols[i % cols.length], 1.7), p[0], y, p[2]);
       if (i % 3 === 0) { const q = pt(t, 0, deckY + 5.5); add(new THREE.BoxGeometry(1.2, 0.45, 1.2), glowM(0xfff0c8, 2.4), q[0], q[1], q[2]); }
+    }
+    const halfW2 = (bBB ? ROAD_W[bBB.cls] : ROAD_W[0]) / 2;
+    for (let i = 0; i < 24; i++) {
+      const t = 0.05 + (i / 23) * 0.9;
+      if (t < 0.08 || t > 0.92) continue;
+      const fr = F.at(t);
+      for (const off of [-(halfW2 + 0.5), halfW2 + 0.5]) {
+        const p = pt(t, off, deckY);
+        addBox(p[0], p[2], 20, 20, fr.ux, fr.uz, Math.max(6, L / 34), 0.35);
+      }
     }
   }
   // Chase Center (Mission Bay arena)

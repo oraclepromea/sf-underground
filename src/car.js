@@ -100,6 +100,37 @@ function glowTexture() {
   glowTex = new THREE.CanvasTexture(c); return glowTex;
 }
 
+// Number plate texture: one canvas per plate string, cached.
+const plateCache = new Map();
+function plateTexture(text) {
+  const key = String(text || 'SF UNDERGROUND');
+  if (plateCache.has(key)) return plateCache.get(key);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#f2f5f8'; g.fillRect(0, 0, 256, 64);
+  g.strokeStyle = '#1b2c4a'; g.lineWidth = 5; g.strokeRect(4, 4, 248, 56);
+  g.fillStyle = '#14213a'; g.font = '900 34px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(key, 128, 35, 232);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  plateCache.set(key, t); return t;
+}
+function tagPart(mesh, slot, value) {
+  if (!mesh) return mesh;
+  mesh.userData.partSlot = slot; mesh.userData.partValue = slot + ':' + value;
+  return mesh;
+}
+// Remove every mesh tagged with a slot from a group (and dispose only the meshes we own).
+function clearPartSlot(group, slot) {
+  const out = [];
+  group.traverse((o) => { if (o.isMesh && o.userData && o.userData.partSlot === slot) out.push(o); });
+  for (const o of out) { if (o.parent) o.parent.remove(o); if (!o.userData.tpl && o.geometry) o.geometry.dispose(); }
+  return out.length;
+}
+function collectParts(group) {
+  const parts = {};
+  group.traverse((o) => { if (o.userData && o.userData.partSlot) { const slot = o.userData.partSlot; (parts[slot] || (parts[slot] = [])).push(o.userData.partValue); } });
+  return parts;
+}
+
 function buildWheels(g, s, W, BW, mods, mats, geos, paint) {
   const rimR = s.wr * (mods.rims === 2 ? 0.64 : 0.7), tw = s.tw;
   const tireGeo = geos[geos.push(new THREE.CylinderGeometry(s.wr, s.wr, tw, 28, 1)) - 1];
@@ -125,8 +156,16 @@ function buildWheels(g, s, W, BW, mods, mats, geos, paint) {
     const arch = new THREE.Mesh(geos[geos.push(new THREE.TorusGeometry(s.wr + 0.12, 0.095, 9, 24, Math.PI)) - 1], paint);
     arch.rotation.y = Math.PI / 2; arch.position.set(sx * (BW / 2 + 0.04), s.wr + 0.02, sz * zw); g.add(arch);
     spins.push(spin); if (sz > 0) steers.push(pivot);
+    // tag rims so the tuner can swap them without touching the tyre
+    spin.traverse((o) => { if (o.isMesh && o !== tire) tagPart(o, 'rims', mods.rims | 0); });
   }
-  return { spin: spins, steer: steers };
+  const items = spins.map((sp) => ({ node: sp, isFront: steers.includes(sp.parent), isRight: sp.parent.position.x > 0, radius: s.wr, mountLocal: sp.parent.position.clone() }));
+  return {
+    spin: spins, steer: steers, items,
+    roll(delta) { for (const sp of spins) sp.rotation.x += delta; },
+    setSteer(a) { for (const pv of steers) pv.rotation.y = a; },
+    resetSteer() { for (const pv of steers) pv.rotation.y = 0; },
+  };
 }
 
 function buildProceduralCar(carDef, mods) {
@@ -199,8 +238,10 @@ function buildProceduralCar(carDef, mods) {
     add(box(BW * 0.48, 0.02, 0.04), chrome, 0, ny - 0.14, hl - 0.008);
   }
   // number plates front and rear
-  add(box(0.36, 0.11, 0.02), mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.5, metalness: 0.1 })) - 1], 0, 0.36, -hl - 0.005);
-  add(box(0.32, 0.09, 0.02), mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.5, metalness: 0.1 })) - 1], 0, ny - 0.15, hl + 0.005);
+  // number plates with the car's real plate text (matches the model credit)
+  const plateMat = mats[mats.push(new THREE.MeshStandardMaterial({ map: plateTexture(carDef.plate), roughness: 0.5, metalness: 0.1, emissive: 0x222222, emissiveMap: plateTexture(carDef.plate), emissiveIntensity: 0.25 })) - 1];
+  const plateR = add(new THREE.PlaneGeometry(0.42, 0.12), plateMat, 0, 0.36, -hl - 0.012); plateR.rotation.y = Math.PI;
+  add(new THREE.PlaneGeometry(0.38, 0.10), plateMat, 0, ny - 0.15, hl + 0.012);
   // badges
   add(box(0.09, 0.045, 0.02), chrome, 0, P.deck - 0.29, -hl + 0.012);
   // rear diffuser
@@ -209,20 +250,21 @@ function buildProceduralCar(carDef, mods) {
   if (carDef.style !== 'suv') { const fin = add(new THREE.ConeGeometry(0.035, 0.14, 6), dark, 0, s.roof + 0.06, -hl * 0.35); fin.scale.set(0.7, 1, 2.4); }
 
   // hood scoop for turbo cars
-  if (mods.turbo >= 1) add(box(0.44, 0.07, 0.56), dark, 0, P.hood + 0.035, hl * 0.56, 0.05);
+  if (mods.turbo >= 1) tagPart(add(box(0.44, 0.07, 0.56), dark, 0, P.hood + 0.035, hl * 0.56, 0.05), 'turbo', mods.turbo | 0);
 
   // spoilers
   const sp = mods.spoiler | 0;
+  clearPartSlot(g, 'spoiler');
   if (sp === 1) {
-    add(box(W * 0.82, 0.05, 0.24), paint, 0, P.deck + 0.045, -hl + 0.26, -0.3);
+    tagPart(add(box(W * 0.82, 0.05, 0.24), paint, 0, P.deck + 0.045, -hl + 0.26, -0.3), 'spoiler', sp);
   } else if (sp === 2) {
-    for (const sx of [-1, 1]) add(box(0.055, 0.17, 0.11), carbon, sx * W * 0.31, P.deck + 0.085, -hl + 0.2);
-    add(box(W * 0.9, 0.045, 0.27), paint, 0, P.deck + 0.18, -hl + 0.19, 0.12);
-    for (const sx of [-1, 1]) add(box(0.035, 0.1, 0.29), carbon, sx * W * 0.45, P.deck + 0.18, -hl + 0.19, 0.12);
+    for (const sx of [-1, 1]) tagPart(add(box(0.055, 0.17, 0.11), carbon, sx * W * 0.31, P.deck + 0.085, -hl + 0.2), 'spoiler', sp);
+    tagPart(add(box(W * 0.9, 0.045, 0.27), paint, 0, P.deck + 0.18, -hl + 0.19, 0.12), 'spoiler', sp);
+    for (const sx of [-1, 1]) tagPart(add(box(0.035, 0.1, 0.29), carbon, sx * W * 0.45, P.deck + 0.18, -hl + 0.19, 0.12), 'spoiler', sp);
   } else if (sp === 3) {
-    for (const sx of [-1, 1]) add(box(0.05, 0.32, 0.12), carbon, sx * W * 0.32, P.deck + 0.15, -hl + 0.22);
-    add(box(W * 1.0, 0.05, 0.32), carbon, 0, P.deck + 0.33, -hl + 0.2, 0.16);
-    for (const sx of [-1, 1]) add(box(0.035, 0.17, 0.36), carbon, sx * W * 0.5, P.deck + 0.335, -hl + 0.2, 0.16);
+    for (const sx of [-1, 1]) tagPart(add(box(0.05, 0.32, 0.12), carbon, sx * W * 0.32, P.deck + 0.15, -hl + 0.22), 'spoiler', sp);
+    tagPart(add(box(W * 1.0, 0.05, 0.32), carbon, 0, P.deck + 0.33, -hl + 0.2, 0.16), 'spoiler', sp);
+    for (const sx of [-1, 1]) tagPart(add(box(0.035, 0.17, 0.36), carbon, sx * W * 0.5, P.deck + 0.335, -hl + 0.2, 0.16), 'spoiler', sp);
   }
 
   // exhaust tips + boost flames
@@ -233,9 +275,9 @@ function buildProceduralCar(carDef, mods) {
   const flameCore = new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const flames = [];
   for (const x of (isEV ? [] : (two ? tips : [tips[0]]))) {
-    const tip = add(new THREE.CylinderGeometry(0.065, 0.075, 0.2, 12), exhMat, x, 0.265, -hl + 0.02, Math.PI / 2);
+    const tip = tagPart(add(new THREE.CylinderGeometry(0.065, 0.075, 0.2, 12), exhMat, x, 0.265, -hl + 0.02, Math.PI / 2), 'exhaust', mods.exhaust | 0);
     tip.scale.set(mods.exhaust >= 1 ? 1.15 : 1, 1, mods.exhaust >= 1 ? 1.15 : 1);
-    const fg = new THREE.Group(); fg.position.set(x, 0.265, -hl - 0.07); fg.visible = false;
+    const fg = new THREE.Group(); fg.position.set(x, 0.265, -hl - 0.07); fg.visible = false; fg.userData.partSlot = 'exhaust'; fg.userData.partValue = 'exhaust:' + (mods.exhaust | 0);
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.75, 8), flameMat); fl.rotation.x = -Math.PI / 2; fl.position.z = -0.37; fg.add(fl);
     const fc = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 8), flameCore); fc.rotation.x = -Math.PI / 2; fc.position.z = -0.2; fg.add(fc);
     fg.userData.size = 0.8 + (mods.turbo | 0) * 0.18 + (mods.exhaust | 0) * 0.12;
@@ -253,10 +295,10 @@ function buildProceduralCar(carDef, mods) {
     const nhex = String(mods.neon).startsWith('#') ? mods.neon : ((NEON_COLORS.find((n) => n.id === mods.neon) || NEON_COLORS[0]).hex);
     const col = new THREE.Color(nhex);
     const nb = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
-    for (const sx of [-1, 1]) add(box(0.05, 0.04, s.L * 0.7), nb, sx * (W / 2 - 0.24), 0.215, 0);
-    for (const sz of [-1, 1]) add(box(W * 0.66, 0.04, 0.05), nb, 0, 0.215, sz * (hl - 0.34));
+    for (const sx of [-1, 1]) tagPart(add(box(0.05, 0.04, s.L * 0.7), nb, sx * (W / 2 - 0.24), 0.215, 0), 'neon', mods.neon);
+    for (const sz of [-1, 1]) tagPart(add(box(W * 0.66, 0.04, 0.05), nb, 0, 0.215, sz * (hl - 0.34)), 'neon', mods.neon);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.5, s.L * 1.35), new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow); tagPart(glow, 'neon', mods.neon);
     neonLight = new THREE.PointLight(col, 7, 7, 2); neonLight.position.set(0, 0.28, 0); g.add(neonLight);
   }
 
@@ -264,18 +306,13 @@ function buildProceduralCar(carDef, mods) {
   g.userData = { mats, geos, shared: false, tailMat, headMat };
   return {
     group: g, wheels, flames, dims: { wheelR: s.wr, L: s.L, W, halfW: W / 2, halfL: hl }, tailMat, headMat, paintMat: paint, neonLight,
+    parts: collectParts(g), plate: carDef.plate,
     setBrake(on) { tailMat.emissiveIntensity = on ? 1.9 : 0.55; },
     setBoostFx(on) { /* flames are toggled through flames[] by the game loop */ },
   };
 }
 
 // ---------------------------------------------------------------- GLB car models (real models, with procedural fallback)
-const matMatch = (list, name) => !!list && list.some((p) => (p.endsWith('_') ? name.startsWith(p) : name === p));
-const RIM_COLORS = [
-  { color: 0xc6ccd5, roughness: 0.3 },  // stock silver
-  { color: 0x444a54, roughness: 0.34 }, // gunmetal
-  { color: 0xeef2f7, roughness: 0.08 }, // polished chrome
-];
 // THREE core classes that src/three.js does not list by name: take them straight from the vendor bundle global.
 const _T = globalThis.SFU_THREE || {};
 const Box3 = _T.Box3, Raycaster = _T.Raycaster, Vec3 = _T.Vector3;
@@ -312,6 +349,31 @@ function bodyEndsZ(model, y) {
   return { frontZ: front ? front.point.z : 2.1, rearZ: rear ? rear.point.z : -2.1 };
 }
 
+// Box of a subtree in the local space of ref (works while the car group is already in the scene at any world transform).
+function boxInRef(obj, ref) {
+  ref.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(ref.matrixWorld).invert();
+  const box = new Box3(), tmp = new THREE.Matrix4();
+  obj.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    if (!o.geometry.boundingBox) return;
+    o.updateWorldMatrix(true, false);
+    tmp.multiplyMatrices(inv, o.matrixWorld);
+    box.union(o.geometry.boundingBox.clone().applyMatrix4(tmp));
+  });
+  return box;
+}
+const RIM_COLORS = [
+  { color: 0xc9d0da, roughness: 0.26 }, { color: 0x6b7380, roughness: 0.3 }, { color: 0xeef2f7, roughness: 0.16 }, { color: 0x262a31, roughness: 0.36 },
+];
+function matMatch(patterns, name) {
+  if (!patterns || !patterns.length) return false;
+  const n = String(name || '');
+  for (const p of patterns) { if (n === p || n.indexOf(p) === 0) return true; }
+  return false;
+}
+
 // Build the visible GLB rig in group g and fill the shared result api (wheels, flames, dims, mats).
 function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
   const isEV = carDef.eng === 'ev';
@@ -322,10 +384,14 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
   const carbon = new THREE.MeshStandardMaterial({ color: 0x14171d, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.1 });
   const rimC = RIM_COLORS[mods.rims | 0] || RIM_COLORS[0];
   const rimMat = new THREE.MeshStandardMaterial({ color: rimC.color, metalness: 1.0, roughness: rimC.roughness, envMapIntensity: 1.7 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 1.0, roughness: 0.14, envMapIntensity: 1.8 });
   const glass = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0x050a14), metalness: 0.4, roughness: 0.04, transparent: true, opacity: [0.45, 0.66, 0.82, 0.93][mods.tint | 0] ?? 0.66, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, depthWrite: false });
   const tailMat = new THREE.MeshStandardMaterial({ color: 0x2a0004, emissive: new THREE.Color(0xff1222), emissiveIntensity: 0.6, roughness: 0.22, metalness: 0.2 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xdaf0ff), emissiveIntensity: 1.4, roughness: 0.12, metalness: 0.3 });
-  owned.push(paint, carbon, rimMat, glass, tailMat, headMat);
+  owned.push(paint, carbon, rimMat, chrome, glass, tailMat, headMat);
+
+  // fresh part slots: a rebuild never stacks a second spoiler / rim / exhaust / kit
+  for (const slot of ['spoiler', 'kit', 'rims', 'exhaust', 'neon']) clearPartSlot(g, slot);
 
   const model = template.clone(true);
   // 1) triangle count per material name (the biggest Paint_* material is the body, small ones are stripes/roof accents)
@@ -338,7 +404,7 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
   });
   const M = spec.mats || {};
   const paintNames = {};
-  const minPaint = spec.paintAll ? 0 : 8000; // small Paint_* parts are stripes/roof accents unless paintAll is set
+  const minPaint = spec.paintAll ? 0 : 8000;
   for (const n of Object.keys(triByMat)) if (matMatch(M.paint, n) && triByMat[n] >= minPaint) paintNames[n] = 1;
   if (!Object.keys(paintNames).length) for (const n of Object.keys(triByMat)) if (matMatch(M.paint, n)) paintNames[n] = 1;
   // 2) assign instance materials, keep the rest of the model's own materials
@@ -356,7 +422,7 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
     o.castShadow = true; o.receiveShadow = false;
   });
 
-  // 3) normalise: centre on X/Z, ground at y=0, length ~ spec.length
+  // 3) normalise: centre on X/Z, ground at y=0, length ~ spec.length (template is at identity here)
   model.updateMatrixWorld(true);
   const box = new Box3().setFromObject(model);
   const size = box.getSize(new Vec3());
@@ -370,97 +436,146 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
   g.updateMatrixWorld(true);
   const Wfull = size.x * s, H = size.y * s;
 
-  // 4) wheels: steer pivot -> spin pivot -> original wheel node (world transform kept by attach)
+  // 4) wheels: NEVER reparent a wheel node. Keep it under its own parent chain (parent scale, offset and rotation
+  // stay intact) and steer + spin it in its own local space. Right-hand wheels are turned half round, so their
+  // local X roll is inverted; rotation order YXZ puts steering (Y) before roll (X).
   const byName = {};
   model.traverse((o) => { if (o.name) (byName[o.name] || (byName[o.name] = [])).push(o); });
-  const spins = [], steers = [];
-  const radii = [];
-  const rig = (names, steer) => {
-    for (const name of names || []) {
-      const node = byName[name] && byName[name][0];
-      if (!node) continue;
-      const wb = new Box3().setFromObject(node);
-      const c = wb.getCenter(new Vec3());
-      const ws = wb.getSize(new Vec3());
-      radii.push(Math.min(ws.y, ws.z) / 2);
-      const pivot = new THREE.Group();
-      pivot.position.copy(c);
-      g.add(pivot);
-      if (steer) {
-        const steerPivot = new THREE.Group();
-        pivot.add(steerPivot);
-        g.updateMatrixWorld(true);
-        steerPivot.attach(node);
-        steers.push(steerPivot); spins.push(pivot);
-      } else {
-        g.updateMatrixWorld(true);
-        pivot.attach(node);
-        spins.push(pivot);
-      }
-    }
+  const gBox = boxInRef(norm, g);
+  const bodyCenter = gBox.getCenter(new Vec3());
+  const wheelItems = [], usedNodes = new Set(), radii = [];
+  const addWheelNode = (node, isFrontHint) => {
+    if (!node || usedNodes.has(node)) return null;
+    const wb = boxInRef(node, g);
+    if (wb.isEmpty()) return null;
+    const c = wb.getCenter(new Vec3()), ws = wb.getSize(new Vec3());
+    if (Math.max(ws.x, ws.y, ws.z) < 0.1) return null;
+    usedNodes.add(node);
+    node.rotation.reorder('YXZ');
+    const rest = { x: node.rotation.x, y: node.rotation.y, z: node.rotation.z };
+    const isRight = c.x > bodyCenter.x;
+    const isFront = isFrontHint !== undefined ? isFrontHint : c.z > bodyCenter.z;
+    const radius = Math.max(0.12, Math.min(ws.y, ws.z) / 2);
+    const stockScale = node.getWorldScale(new Vec3());
+    const item = { node, isFront, isRight, rest, roll: 0, steer: 0, radius, mountLocal: c.clone(), stockSize: ws.clone(), stockScale, isGlbWheel: true };
+    wheelItems.push(item); radii.push(radius);
+    return item;
+  };
+  const rig = (names, isFront) => {
+    for (const name of names || []) addWheelNode(byName[name] && byName[name][0], isFront);
   };
   rig(spec.wheels && spec.wheels.front, true);
   rig(spec.wheels && spec.wheels.rear, false);
-  g.updateMatrixWorld(true);
+  // Geometry fallback: some GLBs (aventador) do not name all four corners in the manifest. Find wheel-like nodes.
+  if (wheelItems.length < 4) {
+    const cand = [];
+    model.traverse((o) => {
+      if (!o.name || usedNodes.has(o) || !/wheel|tyre|tire/i.test(o.name)) return;
+      const wb = boxInRef(o, g); if (wb.isEmpty()) return;
+      const ws = wb.getSize(new Vec3());
+      if (ws.y > 0.2 && ws.y < 2.6 && ws.z > 0.2) cand.push({ o, c: wb.getCenter(new Vec3()), size: ws.y * ws.z });
+    });
+    cand.sort((a, b) => b.size - a.size);
+    for (const c of cand) {
+      if (wheelItems.length >= 4) break;
+      addWheelNode(c.o, c.c.z > bodyCenter.z);
+    }
+  }
   const wheelR = radii.length ? Math.max(...radii) : 0.34;
+  const applyWheel = (it) => { it.node.rotation.set(it.rest.x + it.roll * (it.isRight ? -1 : 1), it.rest.y + it.steer, it.rest.z, 'YXZ'); };
+  const wheels = {
+    spin: [], steer: [], items: wheelItems, glbRig: true,
+    roll(delta) { for (const it of wheelItems) { it.roll += delta; applyWheel(it); } },
+    setSteer(a) { for (const it of wheelItems) { it.steer = it.isFront ? a : 0; applyWheel(it); } },
+    resetSteer() { for (const it of wheelItems) { it.steer = 0; applyWheel(it); } },
+  };
 
-  // 5) upgrades: spoiler, body kit (carbon), built around the real body shape
+  // 5) rims: one rim disc per real wheel node, attached to that node's centre so it turns and steers with the wheel.
+  g.updateMatrixWorld(true);
+  for (const it of wheelItems) {
+    const localCenter = it.node.worldToLocal(g.localToWorld(it.mountLocal.clone()));
+    const width = Math.max(0.12, Math.min(it.stockSize.x, it.stockSize.z, 0.32));
+    const rimGeo = new THREE.CylinderGeometry(it.radius * 0.66, it.radius * 0.66, width * 0.92, 24);
+    rimGeo.rotateZ(Math.PI / 2);
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.position.copy(localCenter);
+    rim.userData.tpl = false;
+    tagPart(rim, 'rims', mods.rims | 0);
+    it.node.add(rim);
+    owned.push(rimGeo);
+  }
+
+  // 6) upgrades: spoiler, body kit (carbon), built around the real body shape in g-local space
   const halfL = L / 2;
   const sp = mods.spoiler | 0, kit = mods.kit | 0;
+  const bodyRearZ = gBox.min.z, bodyFrontZ = gBox.max.z;
+  const bodyHalfW = Math.max(0.7, Wfull / 2);
   if (sp > 0) {
-    const deckY = Math.min(deckTopY(model, L), H * 0.64);
-    const z0 = -halfL + 0.24;
-    const add = (geo, mat, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
+    const deckY = Math.min(Math.max(0.55, H * 0.58), H * 0.64);
+    const z0 = bodyRearZ + 0.24;
+    const addP = (geo, mat, x, y, z, rx = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.y = ry; m.castShadow = true; owned.push(geo); tagPart(m, 'spoiler', sp); g.add(m); return m; };
     if (sp === 1) {
-      add(new THREE.BoxGeometry(Wfull * 0.8, 0.045, 0.2), paint, 0, deckY + 0.04, z0 + 0.05, -0.24);
+      addP(new THREE.BoxGeometry(Wfull * 0.8, 0.045, 0.2), paint, 0, deckY + 0.04, z0 + 0.05, -0.24);
     } else if (sp === 2) {
-      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.16, 0.1), carbon, sx * Wfull * 0.3, deckY + 0.08, z0 + 0.02);
-      add(new THREE.BoxGeometry(Wfull * 0.88, 0.045, 0.27), paint, 0, deckY + 0.18, z0 + 0.03, 0.12);
-      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.035, 0.1, 0.29), carbon, sx * Wfull * 0.44, deckY + 0.18, z0 + 0.03, 0.12);
+      for (const sx of [-1, 1]) addP(new THREE.BoxGeometry(0.05, 0.16, 0.1), carbon, sx * Wfull * 0.3, deckY + 0.08, z0 + 0.02);
+      addP(new THREE.BoxGeometry(Wfull * 0.88, 0.045, 0.27), paint, 0, deckY + 0.18, z0 + 0.03, 0.12);
+      for (const sx of [-1, 1]) addP(new THREE.BoxGeometry(0.035, 0.1, 0.29), carbon, sx * Wfull * 0.44, deckY + 0.18, z0 + 0.03, 0.12);
     } else {
-      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.32, 0.12), carbon, sx * Wfull * 0.31, deckY + 0.15, z0 + 0.02);
-      add(new THREE.BoxGeometry(Wfull * 0.98, 0.05, 0.33), carbon, 0, deckY + 0.33, z0 + 0.04, 0.17);
-      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.035, 0.18, 0.36), carbon, sx * Wfull * 0.49, deckY + 0.335, z0 + 0.04, 0.17);
+      for (const sx of [-1, 1]) addP(new THREE.BoxGeometry(0.05, 0.32, 0.12), carbon, sx * Wfull * 0.31, deckY + 0.15, z0 + 0.02);
+      addP(new THREE.BoxGeometry(Wfull * 0.98, 0.05, 0.33), carbon, 0, deckY + 0.33, z0 + 0.04, 0.17);
+      for (const sx of [-1, 1]) addP(new THREE.BoxGeometry(0.035, 0.18, 0.36), carbon, sx * Wfull * 0.49, deckY + 0.335, z0 + 0.04, 0.17);
     }
   }
   if (kit > 0) {
     const sillY = Math.max(0.13, wheelR * 0.5);
-    const hw = bodyHalfW(model, sillY + 0.12);
-    const ends = bodyEndsZ(model, sillY);
+    const hw = bodyHalfW * 0.94;
     const big = kit >= 2;
-    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
-    // front splitter tucked under the bumper, lip just ahead of it
-    add(new THREE.BoxGeometry(hw * 2 * (big ? 0.98 : 0.92), 0.04, big ? 0.34 : 0.26), carbon, 0, sillY - 0.015, ends.frontZ - 0.11);
+    const addK = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; owned.push(geo); tagPart(m, 'kit', kit); g.add(m); return m; };
+    addK(new THREE.BoxGeometry(hw * 2 * (big ? 0.98 : 0.92), 0.04, big ? 0.34 : 0.26), carbon, 0, sillY - 0.015, bodyFrontZ - 0.11);
     for (const sx of [-1, 1]) {
-      // canards on the bumper corners
-      add(new THREE.BoxGeometry(0.05, 0.025, big ? 0.26 : 0.2), carbon, sx * (hw * 0.8), sillY + 0.13, ends.frontZ - 0.26, 0.1, 0, sx * 0.22);
-      // side skirt blades flush with the sills
-      add(new THREE.BoxGeometry(0.05, big ? 0.085 : 0.065, 2.45), carbon, sx * (hw + 0.012), sillY + 0.01, 0);
+      addK(new THREE.BoxGeometry(0.05, 0.025, big ? 0.26 : 0.2), carbon, sx * (hw * 0.8), sillY + 0.13, bodyFrontZ - 0.26, 0.1, 0, sx * 0.22);
+      addK(new THREE.BoxGeometry(0.05, big ? 0.085 : 0.065, 2.45), carbon, sx * (hw + 0.012), sillY + 0.01, 0);
     }
-    // rear diffuser with fins under the rear bumper
-    add(new THREE.BoxGeometry(hw * 2 * 0.78, 0.055, big ? 0.22 : 0.16), carbon, 0, sillY - 0.005, ends.rearZ + 0.1);
+    addK(new THREE.BoxGeometry(hw * 2 * 0.78, 0.055, big ? 0.22 : 0.16), carbon, 0, sillY - 0.005, bodyRearZ + 0.1);
     for (let i = 0; i < (big ? 5 : 4); i++) {
       const x = (i / ((big ? 5 : 4) - 1) - 0.5) * hw * 1.3;
-      add(new THREE.BoxGeometry(0.028, 0.11, big ? 0.26 : 0.18), carbon, x, sillY + 0.025, ends.rearZ + 0.1);
+      addK(new THREE.BoxGeometry(0.028, 0.11, big ? 0.26 : 0.18), carbon, x, sillY + 0.025, bodyRearZ + 0.1);
     }
   }
 
-  // 6) exhaust flames (nitrous / boost)
+  // 7) exhaust tips + boost flames at the real exhaust anchor (manifest anchor or lowest rear centre of the body)
+  const anchor = spec.exhaust && spec.exhaust.anchor
+    ? new Vec3(spec.exhaust.anchor[0], spec.exhaust.anchor[1], spec.exhaust.anchor[2])
+    : new Vec3(0, Math.max(0.24, wheelR * 0.62), bodyRearZ + 0.04);
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8f2a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const flameCore = new THREE.MeshBasicMaterial({ color: isEV ? 0x9fe8ff : 0x8fd0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   owned.push(flameMat, flameCore);
-  const flames = [];
-  const tipY = Math.max(0.22, wheelR * 0.72);
-  const fx = isEV ? [-0.34, 0.34] : [-0.46, 0.46];
-  for (const x of fx) {
-    const fg = new THREE.Group(); fg.position.set(x, tipY, -halfL - 0.02); fg.visible = false;
+  const flames = [], exhaustMat = mods.exhaust >= 2 ? new THREE.MeshStandardMaterial({ color: 0x6c7cff, metalness: 1, roughness: 0.18, envMapIntensity: 1.8 }) : chrome;
+  if (exhaustMat !== chrome) owned.push(exhaustMat);
+  const tipXs = isEV ? [] : [-1, 1];
+  if (!isEV) {
+    for (const sx of tipXs) {
+      const geo = new THREE.CylinderGeometry(0.065, 0.075, 0.2, 12);
+      const tip = new THREE.Mesh(geo, exhaustMat);
+      tip.position.set(anchor.x + sx * Math.max(0.22, bodyHalfW * 0.42), anchor.y, anchor.z - 0.06);
+      tip.rotation.x = Math.PI / 2; tip.castShadow = true;
+      owned.push(geo); tagPart(tip, 'exhaust', mods.exhaust | 0);
+      g.add(tip);
+    }
+  }
+  const flameXs = isEV ? [-0.34, 0.34] : tipXs.map((sx) => sx * Math.max(0.22, bodyHalfW * 0.42));
+  for (const dx of flameXs) {
+    const fg = new THREE.Group();
+    fg.position.set(anchor.x + dx, isEV ? anchor.y : anchor.y, anchor.z - 0.16);
+    fg.visible = false;
+    fg.userData.partSlot = 'exhaust'; fg.userData.partValue = 'exhaust:' + (mods.exhaust | 0);
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.8, 8), flameMat); fl.rotation.x = -Math.PI / 2; fl.position.z = -0.4; fg.add(fl);
     const fc = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.44, 8), flameCore); fc.rotation.x = -Math.PI / 2; fc.position.z = -0.22; fg.add(fc);
-    fg.userData.size = 0.85 + (mods.turbo | 0) * 0.18 + (mods.exhaust | 0) * 0.12;
+    fg.userData.size = 0.85 + (mods.turbo | 0) * 0.08 + (mods.exhaust | 0) * 0.06;
     g.add(fg); flames.push(fg);
   }
 
-  // 7) neon underglow
+  // 8) neon underglow
   let neonLight = null;
   if (mods.neon) {
     const nhex = String(mods.neon).startsWith('#') ? mods.neon : ((NEON_COLORS.find((n) => n.id === mods.neon) || NEON_COLORS[0]).hex);
@@ -468,20 +583,22 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
     const nb = new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
     owned.push(nb);
     const halfW = Wfull / 2;
-    for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, L * 0.7), nb); m.position.set(sx * (halfW - 0.26), 0.16, 0); g.add(m); }
-    for (const sz of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.3, 0.04, 0.05), nb); m.position.set(0, 0.16, sz * (halfL - 0.36)); g.add(m); }
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(Wfull * 2.5, L * 1.35), new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+    for (const sx of [-1, 1]) { const geo = new THREE.BoxGeometry(0.05, 0.04, L * 0.7); const m = new THREE.Mesh(geo, nb); m.position.set(sx * (halfW - 0.26), 0.16, 0); owned.push(geo); tagPart(m, 'neon', mods.neon); g.add(m); }
+    for (const sz of [-1, 1]) { const geo = new THREE.BoxGeometry(halfW * 1.3, 0.04, 0.05); const m = new THREE.Mesh(geo, nb); m.position.set(0, 0.16, sz * (halfL - 0.36)); owned.push(geo); tagPart(m, 'neon', mods.neon); g.add(m); }
+    const gg = new THREE.PlaneGeometry(Wfull * 2.5, L * 1.35);
+    const glow = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ map: glowTexture(), color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; owned.push(gg); tagPart(glow, 'neon', mods.neon); g.add(glow);
     neonLight = new THREE.PointLight(col, 7, 7, 2); neonLight.position.set(0, 0.28, 0); g.add(neonLight);
   }
 
-  api.wheels.spin.length = 0; api.wheels.steer.length = 0; api.flames.length = 0;
-  for (const w of spins) api.wheels.spin.push(w);
-  for (const w of steers) api.wheels.steer.push(w);
+  api.wheels = wheels;
+  api.flames.length = 0;
   for (const f of flames) api.flames.push(f);
   api.dims.wheelR = wheelR; api.dims.L = L; api.dims.W = Wfull; api.dims.halfW = Wfull / 2; api.dims.halfL = halfL;
   api.tailMat = tailMat; api.headMat = headMat; api.paintMat = paint; api.neonLight = neonLight;
+  api.parts = collectParts(g);
   api.setBrake = (on) => { tailMat.emissiveIntensity = on ? 2.3 : 0.6; };
+  api.glbWheels = wheels;
 }
 
 export function buildCar(carDef, mods) {
@@ -493,15 +610,19 @@ export function buildCar(carDef, mods) {
   g.add(fb.group);
   const ownedGlb = [];
   const api = {
-    group: g, wheels: { spin: fb.wheels.spin, steer: fb.wheels.steer }, flames: fb.flames, dims: { ...fb.dims },
+    group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims },
     tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,
+    parts: fb.parts, plate: carDef.plate,
     setBrake(on) { if (api.glb) { api.setBrakeGlb(on); } else if (fb.setBrake) fb.setBrake(on); },
     setBoostFx() {},
     setBrakeGlb(on) { if (api.tailMat) api.tailMat.emissiveIntensity = on ? 2.3 : 0.6; },
   };
-  let swapped = false;
+  let swapped = false, dead = false;
+  // Mark the fallback group dead when this car is disposed, so a late GLB load can never attach to a removed car.
+  g.userData.isCarRoot = true;
   const swapIn = (template) => {
-    if (swapped || !g) return;
+    if (swapped || dead || !g) return;
+    if (!g.parent) { dead = true; return; }
     swapped = true;
     try {
       g.remove(fb.group);
@@ -509,11 +630,11 @@ export function buildCar(carDef, mods) {
       buildGlbContent(template, spec, carDef, mods, g, api, ownedGlb);
       api.glb = true;
       if (typeof window !== 'undefined') (window.__sfuModelBuilds = window.__sfuModelBuilds || []).push(carDef.id + ':' + spec.key);
-      g.userData = { mats: ownedGlb, geos: [], sharedGeo: true };
+      g.userData = { mats: ownedGlb, geos: [], sharedGeo: true, isCarRoot: true };
     } catch (e) {
-      // keep the procedural car if the model cannot be rigged
       if (!fb.group.parent) g.add(fb.group);
       api.glb = false;
+      api.wheels = fb.wheels;
       g.userData = fb.group.userData;
     }
   };
@@ -522,6 +643,15 @@ export function buildCar(carDef, mods) {
   return api;
 }
 
+// Test hook: rig a synthetic / real GLB template into a group that is already placed in the world.
+export function buildGlbRigOnly(template, spec, carDef, mods, group, owned = []) {
+  const api = {
+    group, wheels: { spin: [], steer: [], items: [] }, flames: [], dims: {}, parts: {}, glb: true,
+    setBrake() {},
+  };
+  buildGlbContent(template, spec, carDef, mods, group, api, owned);
+  return api;
+}
 // ---------------------------------------------------------------- traffic (shared geometry and materials)
 const T_COLORS = ['#d8dde4', '#1b1f27', '#2b4a8b', '#7a1d24', '#c7c2b5', '#2f6b4a', '#b7b9c2', '#40342a', '#e8c33a'];
 const shared = { geos: {}, mats: {} };
