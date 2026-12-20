@@ -1,0 +1,111 @@
+/* SF Underground - Phase 7 Q9 race presentation styles: race intro card, race select cards, results strip, magazine cover.
+   Loaded after style.css, hud.css and story.css; uses their variables. Works at 1280x720 and 390x844. */
+.rc-meta { font: 700 10.5px var(--display); letter-spacing: 1.2px; color: #8fa6c8; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- route picture */
+.rc-route-svg { display: block; width: 100%; height: auto; }
+
+/* ---------------------------------------------------------------- race intro card (before every race) */
+#rc-intro { position: fixed; inset: 0; z-index: 16; display: flex; align-items: center; justify-content: center; padding: clamp(12px, 3vw, 28px); background: rgba(3, 5, 11, 0.9); }
+/* the big 3-2-1 number would sit on top of the card, so it is hidden while the card is open */
+#countdown.rc-hide { display: none !important; }
+.rc-intro-card { width: min(100%, 860px); max-height: calc(100vh - 24px); display: grid; grid-template-columns: minmax(170px, 236px) minmax(0, 1fr); overflow: hidden;
+  background: linear-gradient(160deg, rgba(18, 25, 44, 0.98), rgba(7, 10, 19, 0.98)); border: 1px solid rgba(110, 160, 220, 0.26);
+  border-left: 5px solid var(--crew, var(--cyan)); border-radius: 6px 24px 6px 24px; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.72), 0 0 60px rgba(0, 0, 0, 0.4);
+  animation: rc-pop 0.22s ease-out; }
+@keyframes rc-pop { from { transform: translateY(10px) scale(0.985); } to { transform: none; } }
+.rc-intro-art { position: relative; background: #070a12; min-height: 100%; overflow: hidden; }
+.rc-intro-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rc-intro-main { padding: clamp(14px, 2vw, 24px) clamp(14px, 2.4vw, 28px); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rc-kicker { font: 800 10px var(--display); letter-spacing: 2.4px; color: var(--crew, var(--cyan)); text-transform: uppercase; }
+.rc-intro-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rc-rival-name { font: italic 900 clamp(24px, 3vw, 38px) / 1 var(--display); letter-spacing: 0.5px; color: #fff; text-transform: uppercase; text-shadow: 0 0 22px rgba(0, 0, 0, 0.5); }
+.rc-crew-pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; font: 800 10.5px var(--display); letter-spacing: 1.4px; text-transform: uppercase; color: #fff;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid var(--crew, var(--cyan)); border-radius: 999px; }
+.rc-crew-pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--crew, var(--cyan)); box-shadow: 0 0 10px var(--crew, var(--cyan)); }
+.rc-intro-pic { border-radius: 10px; overflow: hidden; border: 1px solid rgba(110, 160, 220, 0.22); background: #05080f; }
+.rc-intro-pic svg { display: block; width: 100%; height: auto; }
+.rc-trash { margin: 0; font-size: clamp(15px, 1.6vw, 19px); line-height: 1.45; color: #e6efff; }
+.rc-intro-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(120, 180, 255, 0.14); }
+.rc-intro-foot .btn { padding: 12px 22px; font-size: 14px; }
+
+/* ---------------------------------------------------------------- race select grid cards */
+#event-list .rc-card { display: flex; flex-direction: column; margin: 2px 0 4px; overflow: hidden; background: linear-gradient(160deg, rgba(10, 16, 30, 0.92), rgba(6, 9, 17, 0.92));
+  border: 1px solid rgba(110, 160, 220, 0.2); border-left: 3px solid var(--crew, var(--cyan)); border-radius: 3px 12px 3px 12px; }
+.rc-pic { background: #05080f; border-bottom: 1px solid rgba(110, 160, 220, 0.16); }
+.rc-pic svg { display: block; width: 100%; height: auto; }
+.rc-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px 10px; }
+.rc-face { width: 54px; flex: none; border-radius: 8px; overflow: hidden; background: #070a12; }
+.rc-face svg { display: block; width: 100%; height: auto; }
+.rc-who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rc-who b { font: 900 12.5px var(--display); letter-spacing: 0.8px; color: #fff; }
+.rc-who small { font: 700 9.5px var(--display); letter-spacing: 1px; color: var(--crew, var(--cyan)); text-transform: uppercase; }
+.rc-line { margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: #c9d9ee; }
+
+/* ---------------------------------------------------------------- win / loss strip on the results screen */
+.rc-result { display: flex; align-items: center; gap: 10px; text-align: left; margin: 2px 0 6px; padding: 8px 10px;
+  border: 1px solid rgba(110, 160, 220, 0.2); border-left: 3px solid var(--crew, var(--cyan)); border-radius: 3px 12px 3px 12px; background: rgba(10, 16, 30, 0.85); }
+.rc-result-art { width: 56px; flex: none; border-radius: 8px; overflow: hidden; background: #070a12; }
+.rc-result-art svg { display: block; width: 100%; height: auto; }
+.rc-result-txt { min-width: 0; }
+.rc-result-kicker { font: 800 9.5px var(--display); letter-spacing: 1.4px; color: var(--crew, var(--cyan)); text-transform: uppercase; }
+.rc-result.win .rc-result-kicker { color: var(--lime); }
+.rc-result.lose .rc-result-kicker { color: #ff7b8c; }
+.rc-result-line { margin: 3px 0 0; font-size: 13px; line-height: 1.4; color: #e3edfb; }
+#res-buttons .rc-mag-btn { color: #1a1000; background: linear-gradient(180deg, #ffe08a, #ffc24b 55%, #e09a16); border: none; box-shadow: 0 0 22px rgba(255, 194, 75, 0.4); }
+#res-buttons .rc-mag-btn:hover { box-shadow: 0 0 30px rgba(255, 194, 75, 0.75); }
+
+/* ---------------------------------------------------------------- magazine cover (optional, after big wins) */
+#rc-cover { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: clamp(10px, 3vw, 28px); background: rgba(2, 3, 8, 0.9); }
+.rc-cover-card { position: relative; width: min(100%, 470px); max-height: calc(100vh - 24px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px;
+  background: linear-gradient(180deg, #f4f7fb 0%, #e7edf6 60%, #dfe7f2 100%); color: #0a0f18; border-radius: 6px; border-top: 6px solid var(--crew, var(--cyan));
+  box-shadow: 0 26px 90px rgba(0, 0, 0, 0.78), 0 0 50px rgba(0, 0, 0, 0.4); animation: rc-pop 0.22s ease-out; }
+.rc-cover-close { position: absolute; top: 10px; right: 10px; z-index: 2; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(10, 15, 24, 0.35);
+  background: rgba(255, 255, 255, 0.9); color: #0a0f18; font: 900 14px var(--display); cursor: pointer; }
+.rc-cover-close:hover { background: #fff; transform: scale(1.06); }
+.rc-cover-mast { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding-top: 4px; }
+.rc-cover-mast b { font: italic 900 clamp(28px, 4.2vw, 46px) / 0.95 var(--display); letter-spacing: -0.5px; color: #0a0f18; }
+.rc-cover-mast span { font: 800 9px var(--display); letter-spacing: 2.4px; color: #44536b; }
+.rc-cover-photo { position: relative; aspect-ratio: 16 / 10; border-radius: 4px; overflow: hidden; background: #0b1220; border: 1px solid rgba(10, 15, 24, 0.4); }
+.rc-cover-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rc-cover-fallback { position: absolute; inset: 0; }
+.rc-cover-fallback svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rc-cover-head { text-align: left; padding-left: 10px; border-left: 4px solid var(--crew, var(--cyan)); }
+.rc-cover-kicker { font: 800 9.5px var(--display); letter-spacing: 2px; color: #25324a; text-transform: uppercase; }
+.rc-cover-head h3 { margin: 3px 0 4px; font: italic 900 clamp(24px, 3.4vw, 36px) / 0.98 var(--display); text-transform: uppercase; letter-spacing: 0.3px; color: #0a0f18; }
+.rc-cover-head p { margin: 0; font-size: 13px; line-height: 1.42; color: #25324a; }
+.rc-cover-lines { list-style: none; margin: 2px 0 0; padding: 8px 0 0; border-top: 2px solid #0a0f18; display: flex; flex-direction: column; gap: 4px; }
+.rc-cover-lines li { font: 800 10.5px var(--display); letter-spacing: 1.6px; color: #0a0f18; }
+.rc-cover-lines li::before { content: "\25A0  "; color: #4a5a78; }
+.rc-cover-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; padding-top: 6px; border-top: 1px solid rgba(10, 15, 24, 0.25);
+  font: 800 8.5px var(--display); letter-spacing: 1.8px; color: #44536b; }
+.rc-barcode { display: flex; gap: 2px; align-items: flex-end; height: 16px; }
+.rc-barcode i { display: block; width: 2px; height: 100%; background: #0a0f18; }
+.rc-barcode i:nth-child(2n) { width: 4px; height: 82%; }
+.rc-barcode i:nth-child(3n) { height: 90%; }
+
+/* ---------------------------------------------------------------- phones (390x844) */
+@media (max-width: 860px) {
+  #rc-intro { padding: 10px; }
+  .rc-intro-card { grid-template-columns: 1fr; grid-template-rows: auto auto; width: min(100%, 430px); max-height: calc(100vh - 20px); overflow-y: auto; border-radius: 6px 20px 6px 20px; }
+  .rc-intro-art { height: 150px; min-height: 0; display: flex; justify-content: center; }
+  .rc-intro-art svg { position: static; width: 126px; height: 150px; }
+  .rc-intro-main { padding: 11px 14px 14px; gap: 8px; }
+  .rc-kicker { font-size: 8.5px; letter-spacing: 1.6px; }
+  .rc-rival-name { font-size: 23px; }
+  .rc-crew-pill { font-size: 9px; padding: 4px 9px; }
+  .rc-trash { font-size: 15px; line-height: 1.4; }
+  .rc-intro-foot .btn { width: 100%; padding: 12px 18px; font-size: 13px; }
+  .rc-intro-foot { padding-top: 8px; }
+  #event-list .rc-card { margin: 0 0 2px; }
+  .rc-pic svg { height: auto; }
+  .rc-face { width: 46px; }
+  .rc-line { font-size: 11.5px; }
+  .rc-result-art { width: 46px; }
+  .rc-result-line { font-size: 12px; }
+  #rc-cover { padding: 10px; }
+  .rc-cover-card { width: min(100%, 380px); max-height: calc(100vh - 20px); padding: 12px 14px 10px; }
+  .rc-cover-mast b { font-size: 32px; }
+  .rc-cover-head h3 { font-size: 25px; }
+  .rc-cover-lines li { font-size: 9.5px; letter-spacing: 1.2px; }
+}

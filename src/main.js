@@ -115,6 +115,8 @@ export function setScreen(name) {
   else fx.setView(world.scene, name === 'race' || name === 'results' ? raceCam : menuCam);
   els.pause.classList.add('hidden');
   audio.setAmbience(name === 'garage' ? 'garage' : name === 'race' ? 'race' : 'city'); // PHASE6
+  // STORY HOOK: tell the standalone story overlay (src/story.js) when another screen takes over.
+  if (window.SFStory && typeof window.SFStory.onScreen === 'function') window.SFStory.onScreen(name);
 }
 function setMusicLabel(name) { const el = $('music-name'); if (el) el.textContent = save.music ? ((audio.trackTitle /* PHASE6 */) || D.TRACK_NAMES[name] || '—') : 'MUTED'; }
 export function setMusic(name) { if (audio.ready) audio.play(name); setMusicLabel(name); updateToggleLabels(); }

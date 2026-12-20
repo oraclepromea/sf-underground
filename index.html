@@ -12,6 +12,10 @@
   <!-- RENDERFX -->
   <link rel="stylesheet" href="./css/renderfx.css">
   <!-- PHASE6 --><link rel="stylesheet" href="./css/sound.css">
+  <!-- PHASE-7 STORY: story mode overlay and cast portrait styles (src/story.js builds the overlay at boot). -->
+  <link rel="stylesheet" href="./css/story.css">
+  <!-- PHASE-7 Q9: race presentation cards (rival portrait, crew, trash talk, live route picture, magazine cover). -->
+  <link rel="stylesheet" href="./css/racecards.css">
 </head>
 <body>
 <div id="app">
@@ -244,5 +248,12 @@
 <!-- Classic scripts only, so the game runs from file:// with no server and no build step. -->
 <script src="./vendor/three-bundle.js"></script>
 <script src="./game.js"></script>
+<!-- PHASE-7 STORY: classic scripts, file:// safe, no build step. story.js injects the STORY button and its overlay. -->
+<script src="./src/story-data.js"></script>
+<script src="./src/story-portraits.js"></script>
+<script src="./src/story.js"></script>
+<!-- PHASE-7 Q9: race presentation. racecards.js builds the intro cards, race select cards, results strip and magazine cover. -->
+<script src="./src/racecards-data.js"></script>
+<script src="./src/racecards.js"></script>
 </body>
 </html>
