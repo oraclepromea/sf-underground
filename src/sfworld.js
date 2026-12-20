@@ -936,10 +936,6 @@ export function buildWorld(renderer, opts = {}) {
   scene.add(wet.mesh);
   scene.add(buildRoofs({ buildingBoxes, rnd }));
 
-  // ---- HERO CORE: distant skyline backdrop + street trees (core only)
-  buildBackdrop(scene, terrainHeight);
-  buildStreetTrees(scene, THREE, terrainHeight, wayList, ROAD_W, WALK_W_SF, inCore);
-
   // ---- minimap: full-city top-down map drawn once
   const MM = { x0: -9000, x1: 5000, z0: -6600, z1: 6700, size: 1024 };
   const mmKX = MM.size / (MM.x1 - MM.x0), mmKZ = MM.size / (MM.z1 - MM.z0);
