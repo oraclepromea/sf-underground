@@ -163,17 +163,18 @@ check('crash / blow-off / nitro / screech / UI stingers run without errors', sho
 
 // ---------- 7. local music files (the gitignored music/ folder) via the file picker
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sfu-music-'));
-const w1 = makeWav(path.join(tmp, 'My Local Anthem.wav'), 1.4, 330);
-const w2 = makeWav(path.join(tmp, 'second_track.wav'), 1.2, 520);
+const w1 = makeWav(path.join(tmp, 'My Local Anthem.wav'), 6, 330);
+const w2 = makeWav(path.join(tmp, 'second_track.wav'), 6, 520);
 const beforeLocal = await page.evaluate(() => window.__sfu.audio.playlist.length);
 await page.setInputFiles('#music-pick', [w1, w2]);
-await page.waitForTimeout(900);
+await page.waitForFunction(() => window.__sfu.audio.trackKind === 'local' && window.__sfu.audio.trackTitle === 'MY LOCAL ANTHEM', null, { timeout: 8000 }).catch(() => {});
+await page.waitForTimeout(250);
 const local = await page.evaluate(() => {
   const A = window.__sfu.audio;
   return { len: A.playlist.length, kind: A.trackKind, title: A.trackTitle, label: document.getElementById('music-name').textContent, playing: A.radio.playing, info: document.getElementById('music-local-info').textContent, localItems: A.playlist.filter((x) => x.type === 'local').map((x) => x.title) };
 });
 check('local music files load, play and show their name', local.len === beforeLocal + 2 && local.kind === 'local' && local.title === 'MY LOCAL ANTHEM' && local.label === local.title && local.playing, local);
-const locNext = await page.evaluate(async () => { const A = window.__sfu.audio, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); document.getElementById('radio-next').click(); await sleep(700); return { title: A.trackTitle, kind: A.trackKind }; });
+const locNext = await page.evaluate(async () => { const A = window.__sfu.audio, sleep = (ms) => new Promise((r) => setTimeout(r, ms)); document.getElementById('radio-next').click(); let w = 0; while (A.trackTitle !== 'SECOND TRACK' && w < 4000) { await sleep(100); w += 100; } return { title: A.trackTitle, kind: A.trackKind, waited: w }; });
 check('next goes to the second local track', locNext.title === 'SECOND TRACK' && locNext.kind === 'local', locNext);
 
 // ---------- 8. race: engine update in the real frame loop, radio pill, garages ambience switch
@@ -202,7 +203,79 @@ const back = await page.evaluate(async () => {
 });
 check('ambience switches menu -> garage -> menu', back.amb === 'city' && back.amb2 === 'garage' && back.amb3 === 'city', back);
 
-// ---------- 9. no console errors
+// ---------- 9. Q10: every car has its own engine model (firing order, waves, cam, turbo, exhaust)
+const prof = await page.evaluate(() => {
+  const S = window.__sfu, A = S.audio, out = [];
+  for (const car of S.CARS) {
+    A.setCar(car);
+    const p = A.voice.profile;
+    out.push({ id: car.id, p: p.id, mode: p.mode, cyl: p.cyl, order: p.order, firing: p.firing, turbo: p.turbo, cam: !!p.cam,
+      sig: JSON.stringify([p.waves.lo, p.waves.mid, p.waves.hi, p.fLo, p.fHi, p.lump, p.exhBand, p.whLo || 0, p.whHi || 0, p.cam ? p.cam.at : 0]) });
+  }
+  A.setCar(S.CARS[0]);
+  return out;
+});
+const sigs = new Set(prof.map((x) => x.sig));
+check('Q10: every car maps to its own engine profile (distinct waves / tuning)', prof.length === 9 && sigs.size === 9 && prof.every((x) => x.p === x.id), prof.map((x) => x.id + ':' + x.order).join(' | '));
+const wantP = { kite: ['piston', 4, '1-3-4-2', true, true], kaze: ['piston', 6, '1-5-3-6-2-4', true, false], bayline: ['piston', 8, '1-5-4-2-6-3-7-8', false, false], aurelia: ['piston', 6, '1-5-3-6-2-4', true, false], vortex: ['piston', 12, '1-7-5-11-3-9-6-12-2-8-4-10', false, false], phantom: ['piston', 12, '1-12-5-8-3-10-6-7-2-11-4-9', false, false], ferrari: ['piston', 8, '1-8-3-6-4-5-2-7', true, false], rivian: ['ev', 0, 'quad motor', false, false], tesla: ['ev', 0, 'tri motor', false, false] };
+const badProf = prof.filter((x) => { const w = wantP[x.id]; return !w || x.mode !== w[0] || x.cyl !== w[1] || x.order !== w[2] || (x.turbo > 0) !== w[3] || x.cam !== w[4]; });
+check('Q10: cylinder count, firing order, turbo and cam change match each car', badProf.length === 0, badProf.map((x) => x.id));
+
+// offline render of each car at high rpm: non-silent and a different spectrum per car
+const render = await page.evaluate(async () => {
+  const S = window.__sfu, A = S.audio, EV = A.voice.constructor;
+  const sr = 8000, N = Math.floor(sr * 0.9), bands = [60, 120, 240, 480, 960, 1920, 3200], out = [];
+  const goertzel = (d, f) => { const w = 2 * Math.PI * f / sr, c = 2 * Math.cos(w); let s1 = 0, s2 = 0; for (let i = Math.floor(sr * 0.35); i < d.length; i++) { const s = d[i] + c * s1 - s2; s2 = s1; s1 = s; } return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / d.length; };
+  for (const car of S.CARS) {
+    const oc = new OfflineAudioContext(1, N, sr);
+    const master = oc.createGain(); master.connect(oc.destination);
+    const nb = oc.createBuffer(1, sr, sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const fake = { ctx: oc, engineBus: master, fxBus: master, noiseBuf: nb, ready: true, bank: { hasEngine: () => false, hasFx: () => false, engineUrl: () => null, fxUrl: () => null }, engineMix: () => 1, fxMix: () => 1, fx: () => {} };
+    const v = new EV(fake); v.setCar(car);
+    for (let i = 0; i < 40; i++) v.update(1 / 60, { rpm: 0.92, gear: 4, throttle: 1, boosting: 0, active: true, running: true, vF: 55, slip: 0, handbrake: false, braking: false, turboMod: 0, exhaustMod: 0 });
+    const buf = await oc.startRendering(); const d = buf.getChannelData(0);
+    let rms = 0, zc = 0; for (let i = 0; i < d.length; i++) { rms += d[i] * d[i]; if (i && (d[i] >= 0) !== (d[i - 1] >= 0)) zc++; }
+    const spec = bands.map((f) => goertzel(d, f)), tot = spec.reduce((a, b) => a + b, 0) || 1;
+    const norm = spec.map((x) => +(x / tot).toFixed(3));
+    out.push({ id: car.id, rms: +Math.sqrt(rms / d.length).toFixed(3), zc, norm, centroid: Math.round(norm.reduce((a, b, i) => a + b * bands[i], 0)) });
+  }
+  return out;
+});
+check('Q10: every car renders non-silent audio offline without errors', render.length === 9 && render.every((r) => r.rms > 0.01), render.map((r) => r.id + ':' + r.rms).join(' '));
+let minDist = 9; const close = [];
+for (let i = 0; i < render.length; i++) for (let j = i + 1; j < render.length; j++) { const a = render[i].norm, b = render[j].norm; let d = 0; for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k]); d /= 2; if (d < minDist) minDist = d; if (d < 0.04) close.push(render[i].id + '/' + render[j].id + '=' + d.toFixed(3)); }
+check('Q10: rendered engine spectra differ for every pair of cars', close.length === 0, { minDist: +minDist.toFixed(3), close, centroid: render.map((r) => r.id + ':' + r.centroid).join(' ') });
+
+// ---------- 10. Q10: garage rev test (side-by-side listen, auto rev, restore on exit)
+const rev0 = await page.evaluate(() => new Promise((res) => { document.getElementById('btn-garage').click(); setTimeout(() => { const b = document.getElementById('revtest'); const r = b.getBoundingClientRect(); res({ screen: window.__sfu.screen, bar: !!b && r.width > 50 && r.height > 10, car: document.getElementById('rv-car').textContent, type: document.getElementById('rv-type').textContent, api: !!window.__sfuRev, voice: window.__sfu.audio.voice.carId, btn: !!document.getElementById('rv-hold') && !!document.getElementById('rv-auto') }); }, 500); }));
+check('rev test: bar shows in the garage with car name, engine type and buttons', rev0.screen === 'garage' && rev0.bar && rev0.btn && rev0.car.length > 3 && rev0.type.length > 3 && rev0.api && !!rev0.voice, rev0);
+const rev1 = await page.evaluate(async () => {
+  const A = window.__sfu.audio, R = window.__sfuRev, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const first = A.voice.carId, p0 = A.voice.profile.id;
+  document.getElementById('rv-next').click(); await sleep(350);
+  const second = A.voice.carId, p1 = A.voice.profile.id, label = document.getElementById('rv-car').textContent, type = document.getElementById('rv-type').textContent;
+  document.getElementById('rv-auto').click();
+  let w = 0; while (R.rpm < 0.9 && w < 3000) { await sleep(100); w += 100; }
+  return { first, second, p0, p1, label, type, mode: R.mode, rpm: +R.rpm.toFixed(2), thr: R.throttle, autoT: +R.autoT.toFixed(2), waited: w, voice: A.voice.carId, idx: R.idx, btn: document.getElementById('rv-auto').textContent };
+});
+check('rev test: next button swaps the car and its engine voice', rev1.first !== rev1.second && rev1.p0 !== rev1.p1 && rev1.label.length > 3 && rev1.type.length > 3, rev1);
+check('rev test: AUTO REV pulls the engine to the redline', rev1.mode === 'auto' && rev1.rpm > 0.85 && rev1.thr > 0.9 && rev1.btn === 'STOP', { mode: rev1.mode, rpm: rev1.rpm, thr: rev1.thr, btn: rev1.btn });
+const rev2 = await page.evaluate(async () => {
+  const A = window.__sfu.audio, R = window.__sfuRev, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const at = R.idx; let w = 0; while (R.idx === at && w < 5000) { await sleep(120); w += 120; }
+  const advanced = R.idx, voice = A.voice.carId, mode = R.mode;
+  document.getElementById('rv-auto').click(); await sleep(200);
+  return { at, advanced, voice, mode, after: R.mode };
+});
+check('rev test: AUTO REV moves on to the next car by itself and stops cleanly', rev2.advanced === (rev2.at + 1) % 9 && rev2.mode === 'auto' && rev2.after === 'idle', rev2);
+const rev3 = await page.evaluate(async () => {
+  const S = window.__sfu, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.querySelector('#garage [data-back="menu"]').click(); await sleep(450);
+  return { screen: S.screen, voice: S.audio.voice.carId, mine: S.save.carId, active: window.__sfuRev.active, amb: S.audio._ambKind };
+});
+check('rev test: leaving the garage puts the player car voice back', rev3.screen === 'menu' && rev3.voice === rev3.mine && rev3.active === false && rev3.amb === 'city', rev3);
+
+// ---------- 11. no console errors
 await page.waitForTimeout(400);
 check('zero console / page errors', errs.length === 0, errs.slice(0, 8));
 
