@@ -179,7 +179,7 @@
     introAuto = setTimeout(function () { if (introOpen && introFor === r) dismissIntro(); }, 9000);
   }
 
-  function dismissIntro() {
+  function dismissIntro(skipShot) {
     if (!introOpen) return;
     introOpen = false; introFor = null;
     if (introAuto) { clearTimeout(introAuto); introAuto = 0; }
@@ -187,7 +187,7 @@
     var cd = $('countdown'); if (cd) cd.classList.remove('rc-hide');
     /* grab a real frame of the player's car on the grid while the race camera is live (used by the magazine cover) */
     lastShot = '';
-    shotWanted = 10;
+    if (!skipShot) shotWanted = 10;
   }
 
   function routeLen(routeId) {

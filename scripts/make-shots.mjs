@@ -21,8 +21,9 @@ const dismissIntro = async (page) => {
   await page.waitForFunction(() => {
     const el = document.getElementById('rc-intro');
     return (el && !el.classList.contains('hidden')) || (window.__sfu.race && window.__sfu.race.state === 'run');
-  }, null, { timeout: 30000 });
-  await page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });
+  }, null, { timeout: 120000 });
+  // skip the magazine-cover car frame grab here: it adds a GPU readback on the slow CI renderer and these shots do not show the cover
+  await page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(true); });
 };
 
 // ------------------------------------------------------------------ desktop
@@ -36,8 +37,7 @@ const dismissIntro = async (page) => {
     await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 30000 });
     await page.waitForTimeout(500);
     await dismissIntro(page);
-    await page.evaluate(() => window.__sfu.skipCountdown());
-    await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+    await page.evaluate(() => { window.__sfu.skipCountdown(); window.__sfu.sim(0.1, {}); if (!window.__sfu.race || window.__sfu.race.state !== 'run') throw new Error('race did not reach run state'); });
   };
   await page.goto(URL, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__sfuReady === true, null, { timeout: 150000 });
@@ -70,8 +70,7 @@ const dismissIntro = async (page) => {
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 30000 });
   await page.waitForTimeout(700);
   await dismissIntro(page);
-  await page.evaluate(() => window.__sfu.skipCountdown());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  await page.evaluate(() => { window.__sfu.skipCountdown(); window.__sfu.sim(0.1, {}); if (!window.__sfu.race || window.__sfu.race.state !== 'run') throw new Error('race did not reach run state'); });
   await page.evaluate(() => { window.__sfu.placeOnRoute(45, 24); window.__sfu.sim(1.0, { throttle: true }); });
   await page.waitForTimeout(2000);
   await jpg('embarcadero');
@@ -139,8 +138,7 @@ const dismissIntro = async (page) => {
   await page.evaluate(() => window.__sfu.startById('checkpoint', 'x'));
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
   await dismissIntro(page);
-  await page.evaluate(() => window.__sfu.skipCountdown());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  await page.evaluate(() => { window.__sfu.skipCountdown(); window.__sfu.sim(0.1, {}); if (!window.__sfu.race || window.__sfu.race.state !== 'run') throw new Error('race did not reach run state'); });
   await page.evaluate(() => { window.__sfu.placeOnRoute(25, 18); window.__sfu.sim(0.5, { throttle: true }); window.__sfu.sim(2.2, { throttle: true }); });
   await page.waitForTimeout(2200);
   await jpg('checkpoint');
@@ -197,8 +195,7 @@ const dismissIntro = async (page) => {
   await page.evaluate(() => window.__sfu.startById('rival', 'dante'));
   await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });
   await dismissIntro(page);
-  await page.evaluate(() => window.__sfu.skipCountdown());
-  await page.waitForFunction(() => window.__sfu.race?.state === 'run', null, { timeout: 30000 });
+  await page.evaluate(() => { window.__sfu.skipCountdown(); window.__sfu.sim(0.1, {}); if (!window.__sfu.race || window.__sfu.race.state !== 'run') throw new Error('race did not reach run state'); });
   await page.evaluate(() => { window.__sfu.placeOnRoute(30, 16); window.__sfu.sim(1.6, { throttle: true }); });
   await page.waitForTimeout(2400);
   await jpg('mobile-race');
