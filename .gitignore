@@ -1,3 +1,6 @@
 node_modules/
 .DS_Store
 *.log
+
+# generated base64 model scripts (run the build-data tools)
+/public/models/extra/data/

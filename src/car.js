@@ -1,6 +1,6 @@
 import * as THREE from './three.js';
 import { PAINTS, FINISHES, NEON_COLORS } from './data.js';
-import { modelSpec, getModel, preloadModels } from './carmodels.js';
+import { modelSpec, getModel, preloadModels, reportModelError } from './carmodels.js';
 
 // Style table: L length, W width, wb wheelbase, wr wheel radius, tw tire width, roof height, belt = window line height (metres).
 const STYLES = {
@@ -486,11 +486,15 @@ function buildGlbContent(template, spec, carDef, mods, g, api, owned) {
 
 export function buildCar(carDef, mods) {
   const spec = modelSpec(carDef.id);
-  if (!spec) return buildProceduralCar(carDef, mods);
-  // Start from the procedural car so there is always a car to show on the first frame, then swap the GLB in.
+  // Never show a boxy procedural car: keep a hidden helper for dimensions until the real GLB is ready.
   const fb = buildProceduralCar(carDef, mods);
+  fb.group.visible = false;
   const g = new THREE.Group();
   g.add(fb.group);
+  if (!spec) {
+    reportModelError(carDef.id, 'public/models/cars/manifest.json (no GLB entry for car "' + carDef.id + '")', 'model spec missing');
+    return { group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims }, tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false, setBrake() {}, setBoostFx() {}, setBrakeGlb() {} };
+  }
   const ownedGlb = [];
   const api = {
     group: g, wheels: { spin: fb.wheels.spin, steer: fb.wheels.steer }, flames: fb.flames, dims: { ...fb.dims },
@@ -511,10 +515,9 @@ export function buildCar(carDef, mods) {
       if (typeof window !== 'undefined') (window.__sfuModelBuilds = window.__sfuModelBuilds || []).push(carDef.id + ':' + spec.key);
       g.userData = { mats: ownedGlb, geos: [], sharedGeo: true };
     } catch (e) {
-      // keep the procedural car if the model cannot be rigged
-      if (!fb.group.parent) g.add(fb.group);
+      // Keep the boxy helper hidden. Report the exact file and show an error instead.
+      reportModelError(spec.key, 'public/models/' + (spec.file || spec.key + '.glb'), e);
       api.glb = false;
-      g.userData = fb.group.userData;
     }
   };
   getModel(spec.key, swapIn);

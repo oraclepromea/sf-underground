@@ -1,7 +1,7 @@
 {
   "note": "GLB car models + wheel node names + material roles. car.js applies paint, tint, rims, lights and brake glow from this table. Each GLB is also embedded as base64 in public/models/cars/data/<key>.js so the game runs from file://.",
   "cars": {
-    "kite": "hot-hatchback",
+    "kite": "executive-sedan",
     "kaze": "sports-coupe",
     "bayline": "muscle-coupe",
     "aurelia": "sport-sedan",
@@ -12,14 +12,365 @@
     "ferrari": "supercar"
   },
   "models": {
-    "hot-hatchback": { "file": "hot-hatchback.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "sports-coupe": { "file": "sports-coupe.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "muscle-coupe": { "file": "muscle-coupe.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "sport-sedan": { "file": "sport-sedan.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "off-roader": { "file": "off-roader.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "grand-tourer": { "file": "grand-tourer.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "electric-fastback": { "file": "electric-fastback.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "supercar": { "file": "supercar.glb", "length": 4.4, "wheels": { "front": ["Wheel_FL", "Wheel_FR"], "rear": ["Wheel_RL", "Wheel_RR"] }, "mats": { "paint": ["Paint_"], "rim": ["Alloy", "Alloy_Dark"], "glass": ["Glass"], "tail": ["Lamp_Red", "Lamp_RedDark", "LED_Red"], "head": ["Projector", "Reflector", "LED"] } },
-    "aventador": { "file": "aventador.glb", "length": 4.4, "paintAll": true, "wheels": { "front": ["WheelFrLeft_6", "WheelFrLeft001_12"], "rear": ["WheelRearLeft_9"] }, "mats": { "paint": ["CARROSSERIE", "CARBONE"], "rim": ["WheelMetalBlack"], "glass": ["GLASS"], "tail": ["GlassRedLights"], "head": ["LightEmissiveWhite", "HdLightsLens", "GlassWhite"] } }
+    "hot-hatchback": {
+      "file": "hot-hatchback.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "sports-coupe": {
+      "file": "sports-coupe.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "muscle-coupe": {
+      "file": "muscle-coupe.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "sport-sedan": {
+      "file": "sport-sedan.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "off-roader": {
+      "file": "off-roader.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "grand-tourer": {
+      "file": "grand-tourer.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "electric-fastback": {
+      "file": "electric-fastback.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "supercar": {
+      "file": "supercar.glb",
+      "length": 4.4,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      }
+    },
+    "aventador": {
+      "file": "aventador.glb",
+      "length": 4.4,
+      "paintAll": true,
+      "wheels": {
+        "front": [
+          "WheelFrLeft_6",
+          "WheelFrLeft001_12"
+        ],
+        "rear": [
+          "WheelRearLeft_9"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "CARROSSERIE",
+          "CARBONE"
+        ],
+        "rim": [
+          "WheelMetalBlack"
+        ],
+        "glass": [
+          "GLASS"
+        ],
+        "tail": [
+          "GlassRedLights"
+        ],
+        "head": [
+          "LightEmissiveWhite",
+          "HdLightsLens",
+          "GlassWhite"
+        ]
+      }
+    },
+    "executive-sedan": {
+      "file": "executive-sedan.glb",
+      "data": "public/models/extra/data/realistic-cars__executive-sedan.js",
+      "length": 5.01,
+      "wheels": {
+        "front": [
+          "Wheel_FL",
+          "Wheel_FR"
+        ],
+        "rear": [
+          "Wheel_RL",
+          "Wheel_RR"
+        ]
+      },
+      "mats": {
+        "paint": [
+          "Paint_"
+        ],
+        "rim": [
+          "Alloy",
+          "Alloy_Dark"
+        ],
+        "glass": [
+          "Glass"
+        ],
+        "tail": [
+          "Lamp_Red",
+          "Lamp_RedDark",
+          "LED_Red"
+        ],
+        "head": [
+          "Projector",
+          "Reflector",
+          "LED"
+        ]
+      },
+      "extraKey": "realistic-cars/executive-sedan"
+    }
   }
 }
