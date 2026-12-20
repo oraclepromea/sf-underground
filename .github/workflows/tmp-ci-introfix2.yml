@@ -1,0 +1,32 @@
+name: Fix screenshot intro wait
+on:
+  push:
+    branches: [tmp-ci-introfix2]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch make-shots and push main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout main
+          node - <<'NODE'
+          const fs = require('fs');
+          const f = 'scripts/make-shots.mjs';
+          let s = fs.readFileSync(f, 'utf8');
+          const a = "// Phase 7: the race intro card holds the countdown until GREEN FLAG; dismiss it so the countdown can run.\nconst dismissIntro = (page) => page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });";
+          const b = "// Phase 7: the race intro card holds the countdown until GREEN FLAG. Wait for the card to open (or a free-roam race to run), then dismiss it so the countdown can run.\nconst dismissIntro = async (page) => {\n  await page.waitForFunction(() => {\n    const el = document.getElementById('rc-intro');\n    return (el && !el.classList.contains('hidden')) || (window.__sfu.race && window.__sfu.race.state === 'run');\n  }, null, { timeout: 30000 });\n  await page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });\n};";
+          if (!s.includes(a)) throw new Error('old helper not found');
+          s = s.replace(a, () => b);
+          fs.writeFileSync(f, s);
+          NODE
+          git diff --stat
+          git add scripts/make-shots.mjs
+          git commit -m "Wait for Phase 7 intro card before dismissing it in screenshot script"
+          git push origin main
