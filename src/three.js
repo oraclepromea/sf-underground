@@ -12,5 +12,5 @@ export const {
   PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Quaternion, RepeatWrapping, RingGeometry,
   SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SpotLight, Texture, TorusGeometry,
   TextureLoader, TubeGeometry, Vector2, Vector3, WebGLRenderer,
-  EffectComposer, RenderPass, UnrealBloomPass, OutputPass,
+  EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, SMAAPass, GTAOPass,
 } = T;
