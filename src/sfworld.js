@@ -803,6 +803,8 @@ export function buildWorld(renderer, opts = {}) {
           const cornerH = [terrainHeight(c00[0], c00[1]), terrainHeight(c10[0], c10[1]), terrainHeight(c11[0], c11[1]), terrainHeight(c01[0], c01[1]), terrainHeight(cx, cz)];
           const cornerLand = [landFactor(c00[0], c00[1]), landFactor(c10[0], c10[1]), landFactor(c11[0], c11[1]), landFactor(c01[0], c01[1]), landFactor(cx, cz)];
           if (Math.min(...cornerH) < 0.45 || Math.min(...cornerLand) < 0.55) continue;
+          // only place buildings within the compact hero-core district
+          if (!inCore(cx, cz)) continue;
           // raw base height (not the lifted surface) so the base sits on the ground and never floats on a downhill side
           const yBase = Math.min(...cornerH) - 0.8;
           h = Math.max(h, Math.max(...cornerH) - yBase + 2.0);
@@ -1051,6 +1053,10 @@ export function buildWorld(renderer, opts = {}) {
       propsTotal, waterProps, bridges: bridges.map((b) => ({ ax: b.A[0], az: b.A[1], bx: b.B[0], bz: b.B[1], len: b.len, deckY: b.deckY, wayClass: b.cls, pts: b.pts ? b.pts.map((q) => [q[0], q[1]]) : [[b.A[0], b.A[1]], [b.B[0], b.B[1]]] })),
     };
   }
+  // ---- HERO CORE: add backdrop skyline + street trees for compact district
+  try { buildBackdrop(scene, terrainHeight); } catch (e) { console.warn('backdrop:', e); }
+  try { buildStreetTrees(scene, terrainHeight, rng); } catch (e) { console.warn('street trees:', e); }
+
   return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count };
 }
 
