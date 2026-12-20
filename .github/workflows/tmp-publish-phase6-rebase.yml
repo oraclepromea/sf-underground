@@ -16,11 +16,12 @@ jobs:
           node-version: 20
       - name: Merge phase-6-sound into main and resolve conflicts
         run: |
+          cp scripts/tmp-resolve-phase6.mjs /tmp/resolve.cjs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B phase-6-rebase 10b37e32c0ee8e392aed2864432ad8c73bfd7890
           git merge --no-commit --no-ff origin/phase-6-sound || true
-          node scripts/tmp-resolve-phase6.mjs
+          node /tmp/resolve.cjs
           ! grep -n "<<<<<<<\\|>>>>>>>" index.html src/main.js
           git add index.html src/main.js
           git commit --no-edit
