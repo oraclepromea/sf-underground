@@ -84,7 +84,7 @@ back.
 ## Sliders and mute
 
 **SOUND** opens the panel: MASTER, MUSIC, ENGINE, EFFECTS sliders (0–100 %) and MUTE. Values are saved
-`localStorage` under `sfu-sound-v1` on every change and restored on reload. The existing `SFX ON`
+to `localStorage` under `sfu-sound-v1` on every change and restored on reload. The existing `SFX ON`
 and `MUSIC` chips still work. Engine sounds use the ENGINE slider; tyres, nitrous, crash, gear shift,
 ambience and UI sounds use EFFECTS; the compressor keeps the engine clear under the music.
 
