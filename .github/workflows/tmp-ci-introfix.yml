@@ -1,0 +1,36 @@
+name: Fix screenshot script for Phase 7 intro card
+on:
+  push:
+    branches: [tmp-ci-introfix]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Patch make-shots and push main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout main
+          node - <<'NODE'
+          const fs = require('fs');
+          const f = 'scripts/make-shots.mjs';
+          let s = fs.readFileSync(f, 'utf8');
+          function rep(a, b, all) {
+            if (!s.includes(a)) throw new Error('missing: ' + a.slice(0, 60));
+            s = all ? s.split(a).join(b) : s.replace(a, () => b);
+          }
+          rep("const browser = await chromium.launch(launch);\n", "const browser = await chromium.launch(launch);\n// Phase 7: the race intro card holds the countdown until GREEN FLAG; dismiss it so the countdown can run.\nconst dismissIntro = (page) => page.evaluate(() => { if (window.SFRaceCards && window.SFRaceCards.dismiss) window.SFRaceCards.dismiss(); });\n");
+          rep("    await page.waitForTimeout(500);\n    await page.evaluate(() => window.__sfu.skipCountdown());", "    await page.waitForTimeout(500);\n    await dismissIntro(page);\n    await page.evaluate(() => window.__sfu.skipCountdown());");
+          rep("  await page.waitForTimeout(700);\n  await page.evaluate(() => window.__sfu.skipCountdown());", "  await page.waitForTimeout(700);\n  await dismissIntro(page);\n  await page.evaluate(() => window.__sfu.skipCountdown());");
+          rep("  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });\n  await page.evaluate(() => window.__sfu.skipCountdown());", "  await page.waitForFunction(() => window.__sfu.screen === 'race', null, { timeout: 20000 });\n  await dismissIntro(page);\n  await page.evaluate(() => window.__sfu.skipCountdown());", true);
+          fs.writeFileSync(f, s);
+          NODE
+          git diff --stat
+          git add scripts/make-shots.mjs
+          git commit -m "Dismiss Phase 7 race intro card before screenshot countdown skips"
+          git push origin main
