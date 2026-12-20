@@ -528,6 +528,7 @@ export function createRenderFX({ renderer, world, showroom, cameras, mobile = fa
     get locked() { return locked; }, get forced() { return forced; },
     get gpu() { return gpuString(renderer); },
     get state() { return { quality, level: level(), ao: aoOn, bloom: bloomOn, smaa: profile.smaa, renderScale, locked, forced, auto: resolved.auto, dprCap: profile.dpr, pixelRatio: +renderer.getPixelRatio().toFixed(2), shadows: profile.shadows }; },
+    get dayMode() { return dayMode; },
     setQuality, setDaylight, setView, resize, render, stepAuto, bindQualityUI,
     onQualityChange(fn) { onChange = fn; },
   };

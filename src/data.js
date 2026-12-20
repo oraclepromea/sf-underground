@@ -233,85 +233,85 @@ export const SF_AREAS = ['Waterfront', 'Downtown', 'Hills & North', 'Mission & C
 // tip = which car or upgrade suits this route (shown on the race card)
 export const SPRINTS = [
   {
-    id: 'spr_embarcadero', name: 'Embarcadero Run', area: 'Waterfront', route: 'embarcadero',
+    id: 'spr_embarcadero', name: 'Embarcadero Run', area: 'Waterfront', timeOfDay: 'noon', route: 'embarcadero',
     desc: 'Wide waterfront boulevard: past the Ferry Building and the piers to Fisherman\'s Wharf.',
     tip: 'Top speed route: bring a turbo or a Stage 2 engine.', prize: 3400, respect: 110,
     ai: [{ name: 'Vega', car: 'kaze', f: 0.84, paint: '#00e5ff' }, { name: 'Rico', car: 'bayline', f: 0.885, paint: '#ffb400' }, { name: 'Nyx', car: 'aurelia', f: 0.915, paint: '#ff2bd6' }],
   },
   {
-    id: 'spr_market', name: 'Market Street Sprint', area: 'Waterfront', route: 'market',
+    id: 'spr_market', name: 'Market Street Sprint', area: 'Waterfront', timeOfDay: 'noon', route: 'market',
     desc: 'Castro to the Ferry Building down the real diagonal of Market Street.',
     tip: 'Long straights and tram tracks: nitrous and a high top speed win here.', prize: 4200, respect: 140,
     ai: [{ name: 'Mara', car: 'bayline', f: 0.87, paint: '#35d6a4' }, { name: 'Tito', car: 'aurelia', f: 0.915, paint: '#ff5e3a' }, { name: 'Blaze', car: 'vortex', f: 0.945, paint: '#e8ecf2' }],
   },
   {
-    id: 'spr_soma', name: 'SoMa Circuit', area: 'Downtown', route: 'soma',
+    id: 'spr_soma', name: 'SoMa Circuit', area: 'Downtown', timeOfDay: 'noon', route: 'soma',
     desc: 'Folsom, Howard, 3rd and Townsend: a tight warehouse loop.',
     tip: 'Short block corners: handling, rims and the street wing help.', prize: 3800, respect: 130,
     ai: [{ name: 'Rook', car: 'kaze', f: 0.86, paint: '#8a5cff' }, { name: 'Echo', car: 'aurelia', f: 0.905, paint: '#ffe066' }],
   },
   {
-    id: 'spr_baybridge', name: 'Bay Bridge Approach', area: 'Downtown', route: 'baybridge',
+    id: 'spr_baybridge', name: 'Bay Bridge Approach', area: 'Downtown', timeOfDay: 'dusk', route: 'baybridge',
     desc: 'SoMa onto the Bay Bridge and back under the LED lights.',
     tip: 'Flat and fast: turbo, nitrous and top speed.', prize: 6200, respect: 200,
     ai: [{ name: 'Static', car: 'vortex', f: 0.89, paint: '#20e3ff' }, { name: 'Nova', car: 'phantom', f: 0.94, paint: '#0b0d12' }],
   },
   {
-    id: 'spr_chinatown', name: 'Chinatown Climb', area: 'Hills & North', route: 'chinatown',
+    id: 'spr_chinatown', name: 'Chinatown Climb', area: 'Hills & North', timeOfDay: 'dusk', route: 'chinatown',
     desc: 'Dragon Gate up Grant Avenue and over to Nob Hill.',
     tip: 'Steep and narrow: acceleration and handling beat top speed.', prize: 4200, respect: 140,
     ai: [{ name: 'Suki', car: 'kaze', f: 0.86, paint: '#b6ff1a' }, { name: 'Onyx', car: 'vortex', f: 0.91, paint: '#8a5cff' }],
   },
   {
-    id: 'spr_lombard', name: 'Lombard Loop', area: 'Hills & North', route: 'lombard',
+    id: 'spr_lombard', name: 'Lombard Loop', area: 'Hills & North', timeOfDay: 'dawn', route: 'lombard',
     desc: 'Russian Hill, the crooked block on Lombard Street and Hyde Street.',
     tip: 'Very tight hairpins: grip, handling and a short car such as the Hot Hatchback.', prize: 5000, respect: 170,
     ai: [{ name: 'Loop', car: 'kaze', f: 0.85, paint: '#ff7a1f' }, { name: 'Piper', car: 'aurelia', f: 0.9, paint: '#ffd23c' }],
   },
   {
-    id: 'spr_twinpeaks', name: 'Twin Peaks Hillclimb', area: 'Hills & North', route: 'twinpeaks',
+    id: 'spr_twinpeaks', name: 'Twin Peaks Hillclimb', area: 'Hills & North', timeOfDay: 'dawn', route: 'twinpeaks',
     desc: 'Up Twin Peaks Boulevard to the lookout and back down to the Castro.',
     tip: 'Long climbs and steep hairpins: engine and handling upgrades.', prize: 7200, respect: 230,
     ai: [{ name: 'Crest', car: 'aurelia', f: 0.88, paint: '#bcdcff' }, { name: 'Wraith', car: 'phantom', f: 0.94, paint: '#2a2e3a' }],
   },
   {
-    id: 'spr_marina', name: 'Marina and the Palace', area: 'Hills & North', route: 'marina',
+    id: 'spr_marina', name: 'Marina and the Palace', area: 'Hills & North', timeOfDay: 'noon', route: 'marina',
     desc: 'Marina Green to Fort Mason and the Palace of Fine Arts and back.',
     tip: 'Flowing bends: a balanced car with the street kit.', prize: 4600, respect: 150,
     ai: [{ name: 'Mika', car: 'aurelia', f: 0.87, paint: '#3ea6ff' }, { name: 'Dune', car: 'bayline', f: 0.905, paint: '#e8a08a' }],
   },
   {
-    id: 'spr_goldengate', name: 'Golden Gate Run', area: 'Hills & North', route: 'goldengate',
+    id: 'spr_goldengate', name: 'Golden Gate Run', area: 'Hills & North', timeOfDay: 'dawn', route: 'goldengate',
     desc: 'From the Presidio up onto the Golden Gate Bridge.',
     tip: 'Long uphill ramp to the bridge: acceleration and turbo.', prize: 7600, respect: 250,
     ai: [{ name: 'Foghorn', car: 'vortex', f: 0.89, paint: '#b312ff' }, { name: 'Kingpin', car: 'phantom', f: 0.95, paint: '#d3121f' }],
   },
   {
-    id: 'spr_northbeach', name: 'North Beach Nights', area: 'Hills & North', route: 'northbeach',
+    id: 'spr_northbeach', name: 'North Beach Nights', area: 'Hills & North', timeOfDay: 'night', route: 'northbeach',
     desc: 'Columbus Avenue and Broadway around Washington Square.',
     tip: 'Tight city grid: nimble handling and good brakes.', prize: 4400, respect: 150,
     ai: [{ name: 'Espresso', car: 'kaze', f: 0.86, paint: '#ff5e3a' }, { name: 'Bella', car: 'aurelia', f: 0.905, paint: '#7b2cff' }],
   },
   {
-    id: 'spr_mission', name: 'Mission District Dash', area: 'Mission & Castro', route: 'mission',
+    id: 'spr_mission', name: 'Mission District Dash', area: 'Mission & Castro', timeOfDay: 'dusk', route: 'mission',
     desc: '24th to 16th on Mission Street and Valencia Street.',
     tip: 'Flat grid with calm corners: top speed and nitrous.', prize: 4000, respect: 130,
     ai: [{ name: 'Jax', car: 'vortex', f: 0.87, paint: '#b312ff' }, { name: 'Dolores', car: 'bayline', f: 0.91, paint: '#35d6a4' }],
   },
   {
-    id: 'spr_haight', name: 'Haight to the Park', area: 'West Side', route: 'haight',
+    id: 'spr_haight', name: 'Haight to the Park', area: 'West Side', timeOfDay: 'sunset', route: 'haight',
     desc: 'Haight-Ashbury through Golden Gate Park on John F Kennedy Drive.',
     tip: 'Sweeping park bends and gentle hills: handling and exhaust.', prize: 4400, respect: 150,
     ai: [{ name: 'Haze', car: 'bayline', f: 0.86, paint: '#ffb400' }, { name: 'Flower', car: 'aurelia', f: 0.9, paint: '#35d6a4' }],
   },
   {
-    id: 'spr_greathighway', name: 'Great Highway Blast', area: 'West Side', route: 'greathighway',
+    id: 'spr_greathighway', name: 'Great Highway Blast', area: 'West Side', timeOfDay: 'sunset', route: 'greathighway',
     desc: 'Ocean Beach straight down the Great Highway.',
     tip: 'Pure speed: turbo, nitrous and a low, fast car.', prize: 5200, respect: 180,
     ai: [{ name: 'Surf', car: 'vortex', f: 0.9, paint: '#3ea6ff' }, { name: 'Salt', car: 'phantom', f: 0.95, paint: '#e8ecf2' }],
   },
   {
-    id: 'spr_sunset', name: 'Sunset Boulevard Long Haul', area: 'West Side', route: 'sunset',
+    id: 'spr_sunset', name: 'Sunset Boulevard Long Haul', area: 'West Side', timeOfDay: 'sunset', route: 'sunset',
     desc: '19th Avenue to Sloat, then north on Sunset Boulevard.',
     tip: 'Long route: top speed, nitrous and a comfy suspension (handling).', prize: 6800, respect: 220,
     ai: [{ name: 'Dusk', car: 'aurelia', f: 0.89, paint: '#ff9d00' }, { name: 'Ember', car: 'vortex', f: 0.93, paint: '#ff1f4b' }],
@@ -320,8 +320,7 @@ export const SPRINTS = [
 
 export const CHECKPOINTS = [
   {
-    id: 'cp_twinpeaks', name: 'Twin Peaks Time Attack', route: 'twinpeaks',
-    desc: 'Beat the clock up Twin Peaks and down again. Every gate adds time.', prize: 5200, respect: 200,
+    id: 'cp_twinpeaks', name: 'Twin Peaks Time Attack', route: 'twinpeaks', timeOfDay: 'dawn', desc: 'Beat the clock up Twin Peaks and down again. Every gate adds time.', prize: 5200, respect: 200,
     startTime: 75, bonus: 16,
   },
 ];
@@ -329,31 +328,31 @@ export const CHECKPOINTS = [
 export const RIVALS = [
   {
     id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'REAR-ENGINE SPORTS COUPE',
-    f: 0.85, route: 'haight', prize: 3200, respect: 160, paint: '#ff5a1f',
+    f: 0.85, route: 'haight', timeOfDay: 'night', prize: 3200, respect: 160, paint: '#ff5a1f',
     quote: "Fog's thick tonight. Try to keep up.",
     look: { paint: '#ff5a1f', finish: 1, rims: 1, spoiler: 2, kit: 1, neon: 'amber', tint: 2, exhaust: 1 },
   },
   {
     id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'SPORT SEDAN',
-    f: 0.89, route: 'marina', prize: 5200, respect: 230, paint: '#20e3ff',
+    f: 0.89, route: 'marina', timeOfDay: 'sunset', prize: 5200, respect: 230, paint: '#20e3ff',
     quote: 'Marina curves are mine. Watch the Palace rotunda.',
     look: { paint: '#3ea6ff', finish: 1, rims: 2, spoiler: 1, kit: 1, neon: 'cyan', tint: 2, exhaust: 2 },
   },
   {
     id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'GRAND TOURER',
-    f: 0.93, route: 'mission', prize: 8500, respect: 340, paint: '#b312ff',
+    f: 0.93, route: 'mission', timeOfDay: 'dusk', prize: 8500, respect: 340, paint: '#b312ff',
     quote: '24th to 16th on Mission. Eight cylinders, no manners.',
     look: { paint: '#7b2cff', finish: 0, rims: 2, spoiler: 3, kit: 2, neon: 'magenta', tint: 3, exhaust: 2 },
   },
   {
     id: 'nadia', name: 'Nadia Volkov', crew: 'Bayline Syndicate', car: 'phantom', carName: 'LAMBORGHINI AVENTADOR SVJ',
-    f: 0.97, route: 'northbeach', prize: 14000, respect: 500, paint: '#ffe600',
+    f: 0.97, route: 'northbeach', timeOfDay: 'night', prize: 14000, respect: 500, paint: '#ffe600',
     quote: 'North Beach after midnight belongs to me.',
     look: { paint: '#b6ff1a', finish: 1, rims: 3, spoiler: 3, kit: 2, neon: 'lime', tint: 3, exhaust: 2 },
   },
   {
     id: 'kingpin', name: 'KINGPIN', crew: 'The Underground', car: 'phantom', carName: 'LAMBORGHINI AVENTADOR SVJ',
-    f: 1.01, route: 'baybridge', prize: 25000, respect: 750, paint: '#ff1f4b',
+    f: 1.01, route: 'baybridge', timeOfDay: 'night', prize: 25000, respect: 750, paint: '#ff1f4b',
     quote: 'You want the crown? Come take it off my bumper on the Bay Bridge.',
     look: { paint: '#d3121f', finish: 3, rims: 3, spoiler: 3, kit: 2, neon: 'red', tint: 3, exhaust: 2 },
   },
