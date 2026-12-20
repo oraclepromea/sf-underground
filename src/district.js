@@ -155,6 +155,8 @@ function glassWindowTexture(w = 256, h = 256, opts = {}) {
       ctx.fillRect(px, py, pw, ph);
       if (lit) {
         ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(px + pw * 0.06, py + ph * 0.06, pw * 0.22, ph * 0.22);
+        // dirt on glass
+        ctx.fillStyle = 'rgba(120,100,80,0.08)'; ctx.fillRect(px + pw * 0.1, py + ph * 0.7, pw * 0.3, ph * 0.2);
       }
     }
   }
@@ -164,6 +166,308 @@ function glassWindowTexture(w = 256, h = 256, opts = {}) {
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// Procedural normal map from a canvas texture (simple height-to-normal via Sobel-like gradient)
+function makeNormalMapFromCanvas(canvas, strength = 1.5) {
+  const w = canvas.width, h = canvas.height;
+  const src = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const dst = new Uint8Array(w * h * 4);
+  const idx = (x, y) => (y * w + x) * 4;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = src[idx(Math.max(0, x - 1), Math.max(0, y - 1))];
+      const t = src[idx(x, Math.max(0, y - 1))];
+      const tr = src[idx(Math.min(w - 1, x + 1), Math.max(0, y - 1))];
+      const l = src[idx(Math.max(0, x - 1), y)];
+      const r = src[idx(Math.min(w - 1, x + 1), y)];
+      const bl = src[idx(Math.max(0, x - 1), Math.min(h - 1, y + 1))];
+      const b = src[idx(x, Math.min(h - 1, y + 1))];
+      const br = src[idx(Math.min(w - 1, x + 1), Math.min(h - 1, y + 1))];
+      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
+      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+      const nx = dx * strength / 255;
+      const ny = dy * strength / 255;
+      const nz = 1.0;
+      const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      dst[idx(x, y)] = (nx / len * 0.5 + 0.5) * 255;
+      dst[idx(x, y) + 1] = (ny / len * 0.5 + 0.5) * 255;
+      dst[idx(x, y) + 2] = (nz / len * 0.5 + 0.5) * 255;
+      dst[idx(x, y) + 3] = 255;
+    }
+  }
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w; outCanvas.height = h;
+  const outCtx = outCanvas.getContext('2d');
+  const imageData = outCtx.createImageData(w, h);
+  imageData.data.set(dst);
+  outCtx.putImageData(imageData, 0, 0);
+  const t = new THREE.CanvasTexture(outCanvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// Procedural roughness map from grime/weathering distribution
+function makeRoughnessMap(kind, variant, w = 512, h = 512) {
+  const col = facadeColor(kind, variant);
+  const { canvas, ctx } = makeCanvas(w, h);
+  const baseRough = (kind === 'glass') ? 0.3 : 0.7;
+  const imageData = ctx.createImageData(w, h);
+  const data = imageData.data;
+  for (let i = 0; i < w * h; i++) {
+    const x = (i % w) / w, y = (Math.floor(i / w) / h);
+    let v = baseRough;
+    // grime spots increase roughness
+    const gx = Math.random() * w, gy = Math.random() * h;
+    const dist = Math.hypot(x * w - gx, y * h - gy);
+    if (dist < 5 + Math.random() * 10) v += 0.15 * (1 - dist / 15);
+    // streaks on brick/stone
+    if (kind === 'brick' || kind === 'stone') {
+      if (Math.random() < 0.02) v += 0.2;
+    }
+    // window areas are smoother
+    const cw = w / 4, ch = h / 4;
+    const cx = (i % w) % cw, cy = Math.floor((i % w) / cw) % ch;
+    if (cx > cw * 0.1 && cx < cw * 0.9 && cy > ch * 0.1 && cy < ch * 0.9) {
+      v = Math.min(v, 0.4);
+    }
+    const byte = Math.max(0, Math.min(1, v)) * 255;
+    data[i * 4] = byte;
+    data[i * 4 + 1] = byte;
+    data[i * 4 + 2] = byte;
+    data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(imageData, 0, 0);
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// Roughness map from a canvas (convert luminance to roughness)
+function makeRoughnessMapFromCanvas(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const { ctx, canvas: outCanvas } = makeCanvas(w, h);
+  const src = ctx.getContext('2d').getImageData(0, 0, w, h);
+  const dst = ctx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const r = src.data[i * 4], g = src.data[i * 4 + 1], b = src.data[i * 4 + 2];
+    const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+    // Darker areas = rougher, lighter = smoother
+    const roughness = 0.3 + lum * 0.6;
+    const byte = roughness * 255;
+    dst.data[i * 4] = byte;
+    dst.data[i * 4 + 1] = byte;
+    dst.data[i * 4 + 2] = byte;
+    dst.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(dst, 0, 0);
+  const t = new THREE.CanvasTexture(outCanvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+// Procedural asphalt texture with tire marks, cracks, oil stains, patches
+function makeAsphaltTexture(w = 1024, h = 1024) {
+  const { canvas, ctx } = makeCanvas(w, h);
+  // Base asphalt color (dark grey)
+  ctx.fillStyle = '#1a1e24';
+  ctx.fillRect(0, 0, w, h);
+  
+  // Noise/grain for texture
+  for (let i = 0; i < 8000; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const v = 25 + Math.random() * 50;
+    ctx.fillStyle = `rgba(${v},${v},${v + 5},0.4)`;
+    ctx.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  
+  // Fine aggregate texture (small dots)
+  for (let i = 0; i < 5000; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const size = 0.5 + Math.random() * 2;
+    const bright = 50 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${bright},${bright},${bright + 10},0.5)`;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // Tire marks (dark streaks along the road direction - horizontal)
+  for (let i = 0; i < 15; i++) {
+    const y = Math.random() * h;
+    const len = 150 + Math.random() * 400;
+    const x = Math.random() * (w - len);
+    const alpha = 0.2 + Math.random() * 0.3;
+    ctx.strokeStyle = `rgba(5,5,10,${alpha})`;
+    ctx.lineWidth = 4 + Math.random() * 10;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y + (Math.random() - 0.5) * 30);
+    ctx.stroke();
+  }
+  
+  // Tire marks (vertical direction too)
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() * w;
+    const len = 100 + Math.random() * 300;
+    const y = Math.random() * (h - len);
+    const alpha = 0.15 + Math.random() * 0.25;
+    ctx.strokeStyle = `rgba(5,5,10,${alpha})`;
+    ctx.lineWidth = 3 + Math.random() * 8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (Math.random() - 0.5) * 20, y + len);
+    ctx.stroke();
+  }
+  
+  // Cracks (thin jagged lines)
+  for (let i = 0; i < 25; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const segments = 3 + Math.floor(Math.random() * 6);
+    ctx.strokeStyle = `rgba(0,0,0,${0.3 + Math.random() * 0.4})`;
+    ctx.lineWidth = 1 + Math.random() * 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    let cx = x, cy = y;
+    for (let s = 0; s < segments; s++) {
+      cx += (Math.random() - 0.5) * 50;
+      cy += (Math.random() - 0.5) * 50;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+  
+  // Oil stains (dark patches)
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const radius = 15 + Math.random() * 40;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    grad.addColorStop(0, `rgba(5,5,10,0.5)`);
+    grad.addColorStop(0.6, `rgba(10,10,15,0.3)`);
+    grad.addColorStop(1, 'rgba(10,10,15,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  
+  // Patched rectangles (asphalt repairs - slightly lighter)
+  for (let i = 0; i < 8; i++) {
+    const x = Math.random() * (w - 50);
+    const y = Math.random() * (h - 50);
+    const pw = 25 + Math.random() * 50;
+    const ph = 25 + Math.random() * 50;
+    ctx.fillStyle = `rgba(90,90,95,0.2)`;
+    ctx.fillRect(x, y, pw, ph);
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, pw, ph);
+  }
+  
+  // Manhole covers (dark circles with rings)
+  for (let i = 0; i < 12; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const r = 15 + Math.random() * 10;
+    ctx.fillStyle = '#1a1a1e';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2a2a30';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#3a3a40';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return { canvas, ctx };
+}
+
+// Procedural concrete texture for sidewalks
+function makeConcreteTexture(w = 512, h = 512) {
+  const { canvas, ctx } = makeCanvas(w, h);
+  // Base concrete color (light grey)
+  ctx.fillStyle = '#5a5a62';
+  ctx.fillRect(0, 0, w, h);
+  
+  // Concrete grain
+  for (let i = 0; i < 3000; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const v = 80 + Math.random() * 50;
+    ctx.fillStyle = `rgba(${v},${v},${v + 5},0.3)`;
+    ctx.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 2);
+  }
+  
+  // Cracks
+  for (let i = 0; i < 15; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const segments = 2 + Math.floor(Math.random() * 4);
+    ctx.strokeStyle = `rgba(30,30,35,${0.2 + Math.random() * 0.3})`;
+    ctx.lineWidth = 0.5 + Math.random() * 1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    let cx = x, cy = y;
+    for (let s = 0; s < segments; s++) {
+      cx += (Math.random() - 0.5) * 50;
+      cy += (Math.random() - 0.5) * 50;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+  
+  // Stains (discoloration)
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() * w, y = Math.random() * h;
+    const radius = 15 + Math.random() * 40;
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    grad.addColorStop(0, `rgba(40,35,30,${0.1 + Math.random() * 0.15})`);
+    grad.addColorStop(1, 'rgba(40,35,30,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  
+  // Expansion joints (grid lines)
+  ctx.strokeStyle = 'rgba(30,30,35,0.15)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  
+  // Chipped edges (irregular borders)
+  for (let i = 0; i < 20; i++) {
+    const x = Math.random() * w;
+    ctx.fillStyle = 'rgba(30,30,35,0.1)';
+    ctx.fillRect(x, 0, 2 + Math.random() * 5, 2 + Math.random() * 3);
+  }
+  for (let i = 0; i < 20; i++) {
+    const y = Math.random() * h;
+    ctx.fillStyle = 'rgba(30,30,35,0.1)';
+    ctx.fillRect(0, y, 2 + Math.random() * 3, 2 + Math.random() * 5);
+  }
+  
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return { canvas, ctx };
 }
 
 function facadeTexture(kind, variant, w = 512, h = 512) {
@@ -188,8 +492,29 @@ function facadeTexture(kind, variant, w = 512, h = 512) {
       ctx.moveTo(Math.random() * w, 0); ctx.lineTo(Math.random() * w, h); ctx.stroke();
     }
   }
+  // rust streaks under sills for brick/stone (brown-orange vertical streaks)
+  if (kind === 'brick' || kind === 'stone') {
+    for (let i = 0; i < 15; i++) {
+      const x = Math.random() * w;
+      const y = Math.random() * h * 0.5;
+      ctx.strokeStyle = 'rgba(120,80,40,0.' + (15 + Math.random() * 20) + ')';
+      ctx.lineWidth = 1 + Math.random() * 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (Math.random() - 0.5) * 4, y + h * 0.3 + Math.random() * h * 0.2);
+      ctx.stroke();
+    }
+  }
+  // worn paint bands (horizontal discoloration)
+  for (let i = 0; i < 8; i++) {
+    const y = Math.random() * h;
+    ctx.fillStyle = 'rgba(0,0,0,0.' + (8 + Math.random() * 10) + ')';
+    ctx.fillRect(0, y, w, 2 + Math.random() * 4);
+  }
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -205,12 +530,38 @@ function emissiveTexture(kind, variant, windowCols, windowRows, w = 512, h = 512
       if (!lit) continue;
       const px = c * cw + cw * 0.1, py = r * ch + ch * 0.1;
       const pw = cw * 0.8, ph = ch * 0.8;
-      ctx.fillStyle = pal[(Math.random() * pal.length) | 0];
-      ctx.fillRect(px, py, pw, ph);
+      // varied window appearance: some dark, some lit warm, some lit cool, some with dirt
+      const r2 = Math.random();
+      if (r2 < 0.15) {
+        // dirty window: dark with slight glow
+        ctx.fillStyle = '#1a1a2a';
+        ctx.fillRect(px, py, pw, ph);
+        ctx.fillStyle = 'rgba(200,180,150,0.1)';
+        ctx.fillRect(px + pw * 0.1, py + ph * 0.1, pw * 0.8, ph * 0.8);
+      } else if (r2 < 0.25) {
+        // blinds: horizontal lines
+        ctx.fillStyle = pal[(Math.random() * pal.length) | 0];
+        ctx.fillRect(px, py, pw, ph);
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        for (let b = 0; b < 6; b++) {
+          ctx.fillRect(px, py + b * ph / 6, pw, ph / 12);
+        }
+      } else {
+        // normal lit window
+        ctx.fillStyle = pal[(Math.random() * pal.length) | 0];
+        ctx.fillRect(px, py, pw, ph);
+        // reflection highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(px + pw * 0.1, py + ph * 0.1, pw * 0.2, ph * 0.15);
+        // dirt at bottom
+        ctx.fillStyle = 'rgba(100,80,60,0.12)';
+        ctx.fillRect(px, py + ph * 0.7, pw, ph * 0.3);
+      }
     }
   }
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
 
@@ -229,14 +580,19 @@ function facadeMaterial(kind, variant, windowCols, windowRows, emissiveIntensity
   if (FACADE_CACHE.has(key)) return FACADE_CACHE.get(key);
   const mapTex = facadeTexture(kind, variant);
   const emTex = emissiveTexture(kind, variant, windowCols, windowRows);
+  const normalTex = makeNormalMapFromCanvas(mapTex.canvas, 2.0);
+  const roughTex = makeRoughnessMap(kind, variant);
   const mat = new THREE.MeshStandardMaterial({
     map: mapTex,
-    emissiveMap: emTex,
-    emissive: new THREE.Color(0xffffff),
-    emissiveIntensity,
+    normalMap: normalTex,
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    roughnessMap: roughTex,
     roughness,
     metalness,
     envMapIntensity: 0.5,
+    emissiveMap: emTex,
+    emissive: new THREE.Color(0xffffff),
+    emissiveIntensity,
   });
   FACADE_CACHE.set(key, mat);
   return mat;
@@ -1131,10 +1487,67 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
   const ROAD_W = 26;
   const WALK_W = 3.2;
 
-  // road surface ribbons (double-sided, dark asphalt) along the district streets
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.85, metalness: 0.25, envMapIntensity: 0.2 });
-  const walkMat = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 0.95, metalness: 0.02 });
+  // road surface ribbons with procedural asphalt texture (tire marks, cracks, oil stains, patches)
+  const roadTex = makeAsphaltTexture(1024, 1024);
+  const roadNormal = makeNormalMapFromCanvas(roadTex.canvas, 2.0);
+  const roadRough = makeRoughnessMapFromCanvas(roadTex.canvas);
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: roadTex,
+    normalMap: roadNormal,
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughnessMap: roadRough,
+    roughness: 0.7,
+    metalness: 0.05,
+    envMapIntensity: 0.3,
+    color: 0x2a2d33,
+  });
+  roadMat.map.wrapS = roadMat.map.wrapT = THREE.RepeatWrapping;
+  roadMat.map.anisotropy = 8;
+  roadMat.normalMap.wrapS = roadMat.normalMap.wrapT = THREE.RepeatWrapping;
+  roadMat.roughnessMap.wrapS = roadMat.roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  // sidewalk with weathered concrete texture
+  const walkTex = makeConcreteTexture(512, 512);
+  const walkNormal = makeNormalMapFromCanvas(walkTex.canvas, 1.5);
+  const walkRough = makeRoughnessMapFromCanvas(walkTex.canvas);
+  const walkMat = new THREE.MeshStandardMaterial({
+    map: walkTex,
+    normalMap: walkNormal,
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    roughnessMap: walkRough,
+    roughness: 0.85,
+    metalness: 0.02,
+    envMapIntensity: 0.2,
+    color: 0x6a6a70,
+  });
+  walkMat.map.wrapS = walkMat.map.wrapT = THREE.RepeatWrapping;
+  walkMat.map.anisotropy = 8;
+  walkMat.normalMap.wrapS = walkMat.normalMap.wrapT = THREE.RepeatWrapping;
+  walkMat.roughnessMap.wrapS = walkMat.roughnessMap.wrapT = THREE.RepeatWrapping;
+
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x4a4a50, roughness: 0.9 });
+
+  // Helper to set texture repeat for a road segment based on its size
+  function setRoadRepeat(road, len, width) {
+    // Tile the texture every ~4m
+    const tileSize = 4;
+    roadMat.map.repeat.set(len / tileSize, width / tileSize);
+    roadMat.normalMap.repeat.set(len / tileSize, width / tileSize);
+    roadMat.roughnessMap.repeat.set(len / tileSize, width / tileSize);
+    roadMat.map.needsUpdate = true;
+    roadMat.normalMap.needsUpdate = true;
+    roadMat.roughnessMap.needsUpdate = true;
+  }
+
+  function setWalkRepeat(sw, len, width) {
+    const tileSize = 4;
+    walkMat.map.repeat.set(len / tileSize, width / tileSize);
+    walkMat.normalMap.repeat.set(len / tileSize, width / tileSize);
+    walkMat.roughnessMap.repeat.set(len / tileSize, width / tileSize);
+    walkMat.map.needsUpdate = true;
+    walkMat.normalMap.needsUpdate = true;
+    walkMat.roughnessMap.needsUpdate = true;
+  }
 
   for (let i = 0; i < LINES.length - 1; i++) {
     const x1 = LINES[i], x2 = LINES[i + 1];
@@ -1147,6 +1560,7 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
     road.position.set(cx, 0.06, 0);
     road.receiveShadow = true;
     road.castShadow = false;
+    setRoadRepeat(road, len, ROAD_W + WALK_W * 2);
     root.add(road);
 
     // sidewalk slabs (two sides)
@@ -1155,6 +1569,7 @@ function addSurfaceMarkings(root, rng, terrainHeight) {
       sw.position.set(cx, 0.12, side * (ROAD_W / 2 + WALK_W / 2));
       sw.receiveShadow = true;
       sw.castShadow = false;
+      setWalkRepeat(sw, len, WALK_W);
       root.add(sw);
       // curb edge (raised lip)
       const curb = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.25), curbMat);

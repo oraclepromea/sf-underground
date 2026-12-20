@@ -678,10 +678,10 @@ export function buildWorld(renderer, opts = {}) {
       }
     }
   }
-  // PHASE5: wet-look PBR asphalt (roughness / metalness / env are switched in setDaylight)
-  const roadMat = new THREE.MeshStandardMaterial({ map: T.asphalt.color, normalMap: T.asphalt.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: T.asphalt.rough, roughness: 0.42, metalness: 0.32, envMapIntensity: 1.25, color: 0xd2d6e0 });
+  // PHASE5: worn wet-look PBR asphalt (roughness / metalness / env are switched in setDaylight)
+  const roadMat = new THREE.MeshStandardMaterial({ map: T.asphalt.color, normalMap: T.asphalt.normal, normalScale: new THREE.Vector2(1.0, 1.0), roughnessMap: T.asphalt.rough, roughness: 0.62, metalness: 0.08, envMapIntensity: 0.7, color: 0x2a2d33 });
   const roadMesh = new THREE.Mesh(roadB.geo(), roadMat); roadMesh.receiveShadow = true; scene.add(roadMesh);
-  const walkMat = new THREE.MeshStandardMaterial({ map: T.sidewalk.color, normalMap: T.sidewalk.normal, roughnessMap: T.sidewalk.rough, roughness: 0.8, metalness: 0.06, envMapIntensity: 0.6, color: 0xb4b7c0 });
+  const walkMat = new THREE.MeshStandardMaterial({ map: T.sidewalk.color, normalMap: T.sidewalk.normal, roughnessMap: T.sidewalk.rough, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.3, color: 0x6a6a70 });
   const walkMesh = new THREE.Mesh(walkB.geo(), walkMat); walkMesh.receiveShadow = true; scene.add(walkMesh);
   const markMesh = new THREE.Mesh(markB.geo(), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 0.7, 0.66), toneMapped: false }));
   markMesh.renderOrder = 1; scene.add(markMesh);
@@ -1020,11 +1020,11 @@ export function buildWorld(renderer, opts = {}) {
     for (const k in bMat) bMat[k].emissiveIntensity = dayMode ? (k.indexOf('tower') === 0 || k.indexOf('glass') === 0 ? 0.12 : 0.05) : (k.indexOf('tower') === 0 ? 1.0 : (k.indexOf('glass') === 0 ? 0.62 : 0.92));
     water.material.color.setHex(dayMode ? 0x1b4f78 : 0x07101c); water.material.roughness = dayMode ? 0.16 : 0.07; water.material.envMapIntensity = dayMode ? 1.2 : 1.9;
     terrain.material.color.setHex(dayMode ? 0x8e968c : 0x1b1e26);
-    roadMat.color.setHex(dayMode ? 0xb9bdc4 : 0xd2d6e0);
+    roadMat.color.setHex(dayMode ? 0x5a5d63 : 0x1a1d23);
     if (poolsAdd) poolsAdd.visible = !dayMode;
     // PHASE5: wet night asphalt + puddles; dry and bright in daylight
     wet.setDay(dayMode);
-    roadMat.roughness = dayMode ? 0.62 : 0.36; roadMat.metalness = dayMode ? 0.18 : 0.4; roadMat.envMapIntensity = dayMode ? 0.8 : 1.55;
+    roadMat.roughness = dayMode ? 0.78 : 0.45; roadMat.metalness = dayMode ? 0.04 : 0.12; roadMat.envMapIntensity = dayMode ? 0.4 : 0.85;
     if (lampHeads) lampHeads.visible = !dayMode;
     if (lm.setDay) lm.setDay(dayMode);
     return dayMode;
