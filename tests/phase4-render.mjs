@@ -120,5 +120,5 @@ console.log('final saved', JSON.stringify(finalState));
 await browser.close();
 if (errors.length) console.log('CONSOLE ERRORS:\n' + errors.join('\n'));
 const ok = Object.values(checks).every(Boolean);
-console.log(ok ? 'PHASE 4 RENDER: PASS' : 'PHASE 4 RENDER: FAIL');
+console.log(ok ? 'PHASE4 RENDER: PASS' : 'PHASE4 RENDER: FAIL');
 process.exit(ok ? 0 : 1);
