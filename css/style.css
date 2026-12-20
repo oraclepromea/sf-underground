@@ -308,3 +308,11 @@ body.day #style-val { text-shadow: 0 0 10px rgba(0, 0, 0, 0.7), 0 2px 0 rgba(0, 
   #hud-br { width: clamp(150px, 42vw, 200px); bottom: 86px; }
   #hud-br #style { display: none; }
 }
+
+/* P0-11 steering sensitivity slider */
+.steer-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; padding: 7px 12px; border-radius: 10px;
+  background: rgba(6, 12, 24, .62); border: 1px solid rgba(120, 190, 255, .22); font: 800 11px var(--display); letter-spacing: 2px; color: #9fd8ff; }
+.steer-row label { min-width: 78px; }
+.steer-row input[type=range] { flex: 1; min-width: 0; accent-color: #19e3ff; height: 22px; cursor: pointer; }
+.steer-row b { min-width: 38px; text-align: right; color: #e8f9ff; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { .steer-row { padding: 5px 9px; gap: 7px; } .steer-row label { min-width: 66px; font-size: 10px; } }

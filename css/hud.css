@@ -234,11 +234,12 @@
   width: var(--spd); gap: 4px; align-items: flex-end;
 }
 #speedo-cluster { position: relative; width: 100%; }
-#hud-br #tacho { display: none; }
+#hud-br #tacho { display: block; }
 #hud-speedo { display: block; width: 100%; height: auto; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, .65)); }
 #hud-br #speedo { display: none; }
+/* P0-6: style earnings sit in their own flow row above the dial, never on top of it */
 #hud-br #style {
-  position: absolute; top: 4px; right: 6px; z-index: 2; margin: 0; padding: 2px 9px 3px; text-align: right;
+  position: static; top: auto; right: auto; z-index: auto; align-self: flex-end; margin: 0 0 2px 0; padding: 2px 9px 3px; text-align: right;
   background: rgba(4, 8, 16, .62); border: 1px solid rgba(120, 205, 255, .22); border-radius: 8px;
 }
 #style-val { font-size: 21px; line-height: 1; }
@@ -404,3 +405,9 @@ body.day #hud-arrow { background: linear-gradient(180deg, rgba(6, 18, 38, .9), r
   #turncd { top: 240px; }
 }
 body.day #hud-arrow { background: linear-gradient(180deg, rgba(6, 18, 38, .9), rgba(3, 8, 18, .84)); }
+
+/* P0-8: N2O bar has an explicit block fill whose width is driven from live charge every frame */
+#nitro .bar { overflow: hidden; }
+#nitro-fill { display: block; height: 100%; width: 100%; transition: width .08s linear; }
+#nitro.empty .bar { border-color: rgba(255, 90, 110, .7); }
+#nitro.empty #nitro-fill { box-shadow: none; }

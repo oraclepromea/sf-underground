@@ -12,3 +12,5 @@ for (const [key, m] of Object.entries(manifest.models)) {
   fs.writeFileSync(path.join(dir, 'data', key + '.js'), out);
   console.log(key, m.file, buf.length, '->', out.length, 'chars');
 }
+manifest.dataAvailable = true;
+fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

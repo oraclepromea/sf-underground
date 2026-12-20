@@ -10,56 +10,56 @@ export const START_CASH = 6500;
 // ---------------------------------------------------------------- Cars
 export const CARS = [
   {
-    id: 'kite', name: 'HONDA CIVIC TYPE R', short: 'CIVIC TYPE R', klass: 'Hot Hatch · 2.0 Turbo I4', style: 'hatch', eng: 'i4t', price: 0,
-    blurb: 'Championship White, a big wing and a chassis that loves a tight corner. Every legend starts somewhere.',
+    id: 'kite', name: 'HOT HATCHBACK', short: 'HOT HATCH', plate: 'HATCH 73', sourceModel: 'Hot Hatchback', klass: 'Hot Hatch · 2.0 Turbo I4', style: 'hatch', eng: 'i4t', price: 0,
+    blurb: 'Pearl white, a big wing and a chassis that loves a tight corner. Every legend starts somewhere.',
     stats: { top: 205, accel: 9.2, handling: 7.7 },
     defaultPaint: '#e8ecf2',
   },
   {
-    id: 'kaze', name: 'TOYOTA GR SUPRA', short: 'GR SUPRA', klass: 'JDM Coupe · 3.0 Turbo I6', style: 'coupe', eng: 'i6t', price: 14500,
-    blurb: 'Straight-six turbo coupe with a cult following in the Sunset.',
+    id: 'kaze', name: 'REAR-ENGINE SPORTS COUPE', short: 'SPORTS COUPE', plate: 'SPORT 24', sourceModel: 'Rear-Engine Sports Coupe', klass: 'JDM Coupe · 3.0 Turbo I6', style: 'coupe', eng: 'i6t', price: 14500,
+    blurb: 'Rear-engine sports coupe with a cult following in the Sunset.',
     stats: { top: 240, accel: 10.8, handling: 8.5 },
     defaultPaint: '#1550e8',
   },
   {
-    id: 'bayline', name: 'FORD MUSTANG GT', short: 'MUSTANG GT', klass: 'Fastback · 5.0 V8', style: 'fastback', eng: 'v8', price: 26000,
-    blurb: 'Long hood, rear drive, and a Coyote V8 soundtrack of its own.',
+    id: 'bayline', name: 'MUSCLE COUPE', short: 'MUSCLE COUPE', plate: 'MUSCLE 68', sourceModel: 'Muscle Coupe', klass: 'Fastback · 5.0 V8', style: 'fastback', eng: 'v8', price: 26000,
+    blurb: 'Long hood, rear drive, and a V8 soundtrack of its own.',
     stats: { top: 262, accel: 11.8, handling: 8.7 },
     defaultPaint: '#ffb400',
   },
   {
-    id: 'aurelia', name: 'BMW M3 COMPETITION', short: 'M3 COMPETITION', klass: 'Sport Sedan · 3.0 Twin-Turbo I6', style: 'sedan', eng: 'i6t', price: 39000,
-    blurb: 'Brooklyn Grey, carbon roof, all-wheel grip and a brutal launch.',
+    id: 'aurelia', name: 'SPORT SEDAN', short: 'SPORT SEDAN', plate: 'SEDAN 31', sourceModel: 'Sport Sedan', klass: 'Sport Sedan · 3.0 Twin-Turbo I6', style: 'sedan', eng: 'i6t', price: 39000,
+    blurb: 'Grey, carbon roof, all-wheel grip and a brutal launch.',
     stats: { top: 286, accel: 12.8, handling: 9.7 },
     defaultPaint: '#7c8794',
   },
   {
-    id: 'rivian', name: 'RIVIAN R1T', short: 'R1T', klass: 'Electric Pickup · Quad Motor', style: 'suv', eng: 'ev', price: 54000,
-    blurb: 'Four electric motors, instant torque and room for the whole crew. Silent until it is gone.',
+    id: 'rivian', name: 'BOXY OFF-ROADER', short: 'OFF-ROADER', plate: 'OFFRD 22', sourceModel: 'Boxy Off-Roader', klass: 'Electric Pickup · Quad Motor', style: 'suv', eng: 'ev', price: 54000,
+    blurb: 'Boxy off-roader with room for the whole crew. Built for any road you throw at it.',
     stats: { top: 205, accel: 14.6, handling: 8.0 },
     defaultPaint: '#3d5a45',
   },
   {
-    id: 'vortex', name: 'ASTON MARTIN DBS', short: 'ASTON DBS', klass: 'Grand Tourer · 5.2 V12', style: 'muscle', eng: 'v12', price: 56000,
-    blurb: 'Twelve cylinders under a long British bonnet. Zero apologies. Burnouts included.',
+    id: 'vortex', name: 'GRAND TOURER', short: 'GRAND TOURER', plate: 'TOURER 12', sourceModel: 'Grand Tourer', klass: 'Grand Tourer · 5.2 V12', style: 'muscle', eng: 'v12', price: 56000,
+    blurb: 'Twelve cylinders under a long bonnet. Zero apologies. Burnouts included.',
     stats: { top: 308, accel: 14.0, handling: 8.9 },
     defaultPaint: '#d3121f',
   },
   {
-    id: 'tesla', name: 'TESLA MODEL S PLAID', short: 'MODEL S PLAID', klass: 'Electric Sedan · Tri Motor', style: 'sedan', eng: 'ev', price: 62000,
-    blurb: 'Three motors, over 1,000 horsepower and a whine that builds like a jet. Quiet, then violent.',
+    id: 'tesla', name: 'ELECTRIC FASTBACK', short: 'ELEC FASTBACK', plate: 'VOLT 90', sourceModel: 'Electric Fastback', klass: 'Electric Sedan · Tri Motor', style: 'sedan', eng: 'ev', price: 62000,
+    blurb: 'Electric fastback with instant torque and a whine that builds like a jet. Quiet, then violent.',
     stats: { top: 322, accel: 16.4, handling: 9.3 },
     defaultPaint: '#0b0d12',
   },
   {
-    id: 'phantom', name: 'LAMBORGHINI AVENTADOR SVJ', short: 'AVENTADOR SVJ', klass: 'Supercar · 6.5 V12', style: 'super', eng: 'v12', price: 98000,
+    id: 'phantom', name: 'LAMBORGHINI AVENTADOR SVJ', short: 'AVENTADOR SVJ', plate: 'SVJ 63', sourceModel: 'Lamborghini Aventador SVJ', klass: 'Supercar · 6.5 V12', style: 'super', eng: 'v12', price: 98000,
     blurb: 'The top of the food chain. Naturally aspirated V12, scissor doors, mean.',
     stats: { top: 350, accel: 16.0, handling: 10.7 },
     defaultPaint: '#0b0d12',
   },
   {
-    id: 'ferrari', name: 'FERRARI F8 TRIBUTO', short: 'F8 TRIBUTO', klass: 'Supercar · 3.9 Twin-Turbo V8', style: 'super', eng: 'v8t', price: 112000,
-    blurb: 'Rosso Corsa, twin turbos and a flat-plane wail up to 8,000 rpm.',
+    id: 'ferrari', name: 'MID-ENGINE SUPERCAR', short: 'MID-ENGINE SUPER', plate: 'MID 8', sourceModel: 'Mid-Engine Supercar', klass: 'Supercar · 3.9 Twin-Turbo V8', style: 'super', eng: 'v8t', price: 112000,
+    blurb: 'Rosso red, mid-engine balance and a wail up to 8,000 rpm.',
     stats: { top: 340, accel: 16.8, handling: 11.0 },
     defaultPaint: '#d3121f',
   },
@@ -265,7 +265,7 @@ export const SPRINTS = [
   {
     id: 'spr_lombard', name: 'Lombard Loop', area: 'Hills & North', route: 'lombard',
     desc: 'Russian Hill, the crooked block on Lombard Street and Hyde Street.',
-    tip: 'Very tight hairpins: grip, handling and a short car such as the Honda Civic Type R.', prize: 5000, respect: 170,
+    tip: 'Very tight hairpins: grip, handling and a short car such as the Hot Hatchback.', prize: 5000, respect: 170,
     ai: [{ name: 'Loop', car: 'kaze', f: 0.85, paint: '#ff7a1f' }, { name: 'Piper', car: 'aurelia', f: 0.9, paint: '#ffd23c' }],
   },
   {
@@ -328,19 +328,19 @@ export const CHECKPOINTS = [
 
 export const RIVALS = [
   {
-    id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'TOYOTA GR SUPRA',
+    id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'REAR-ENGINE SPORTS COUPE',
     f: 0.85, route: 'haight', prize: 3200, respect: 160, paint: '#ff5a1f',
     quote: "Fog's thick tonight. Try to keep up.",
     look: { paint: '#ff5a1f', finish: 1, rims: 1, spoiler: 2, kit: 1, neon: 'amber', tint: 2, exhaust: 1 },
   },
   {
-    id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'BMW M3 COMPETITION',
+    id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'SPORT SEDAN',
     f: 0.89, route: 'marina', prize: 5200, respect: 230, paint: '#20e3ff',
     quote: 'Marina curves are mine. Watch the Palace rotunda.',
     look: { paint: '#3ea6ff', finish: 1, rims: 2, spoiler: 1, kit: 1, neon: 'cyan', tint: 2, exhaust: 2 },
   },
   {
-    id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'ASTON MARTIN DBS',
+    id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'GRAND TOURER',
     f: 0.93, route: 'mission', prize: 8500, respect: 340, paint: '#b312ff',
     quote: '24th to 16th on Mission. Eight cylinders, no manners.',
     look: { paint: '#7b2cff', finish: 0, rims: 2, spoiler: 3, kit: 2, neon: 'magenta', tint: 3, exhaust: 2 },

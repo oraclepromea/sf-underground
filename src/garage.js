@@ -56,7 +56,7 @@ function renderGarage() {
   left.innerHTML = `
     <div class="car-head">
       <button class="car-arrow" id="car-prev" aria-label="Previous car">‹</button>
-      <div class="car-title"><div class="car-name">${carDef.name}</div><div class="car-class">${carDef.klass} · ${owned ? (garageCarId === save.carId ? 'SELECTED' : 'OWNED') : 'FOR SALE'}</div></div>
+      <div class="car-title"><div class="car-name">${carDef.name}</div><div class="car-class">${carDef.klass} · PLATE ${carDef.plate || '—'} · ${owned ? (garageCarId === save.carId ? 'SELECTED' : 'OWNED') : 'FOR SALE'}</div></div>
       <button class="car-arrow" id="car-next" aria-label="Next car">›</button>
     </div>
     <div class="car-dots">${D.CARS.map((c, i) => `<i class="${i === idx ? 'on' : ''} ${save.cars[c.id]?.owned ? 'owned' : ''}"></i>`).join('')}</div>

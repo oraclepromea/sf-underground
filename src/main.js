@@ -4,16 +4,16 @@ import * as THREE from './three.js';
 import { createRenderer, createRenderFX } from './renderfx.js';
 import * as D from './data.js';
 import { AudioEngine } from './audio.js';
-import { buildWorld, terrainHeight } from './world.js';
+import { buildWorld, terrainHeight, surfaceHeight, sfWays } from './world.js';
 import { buildShowroom } from './showroom.js';
-import { disposeCar } from './car.js';
+import { disposeCar, buildGlbRigOnly } from './car.js';
 import { openEvents, setEventsTab } from './events.js';
 import { openGarage } from './garage.js';
 import { race, initPlay, startRaceNow, startFreeRoam, updateRace, updateRaceCamera, resetCarOnRoad, clearRace, cameraSnap } from './play.js';
 import { player, ensurePlayerVisual, syncCar, applyUpgradeRefresh, sparks } from './playbase.js';
 export { startRaceNow, startFreeRoam };
 import { initGuide, updateGuide } from './guide.js';
-import { initFun, funReset, funPop } from './fun.js';
+import { initFun, funReset, funPop, funState } from './fun.js';
 
 export const $ = (id) => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,7 +31,7 @@ function freshCarEntry(carId) {
   if (defPaint && !freePaints.includes(defPaint.id)) freePaints.push(defPaint.id);
   return { owned: true, mods: m, paints: freePaints, neons: [], max: { engine: 0, turbo: 0, nitrous: 0, exhaust: 0, rims: 0, spoiler: 0, kit: 0, tint: 1, finish: 0 } };
 }
-function defaultSave() { return { v: 1, crew: '', cash: D.START_CASH, respect: 0, carId: 'kite', cars: { kite: freshCarEntry('kite') }, rivalsBeaten: 0, best: {}, earned: {}, music: true, sfx: true, distance: 0 }; }
+function defaultSave() { return { v: 1, crew: '', cash: D.START_CASH, respect: 0, carId: 'kite', cars: { kite: freshCarEntry('kite') }, rivalsBeaten: 0, best: {}, earned: {}, music: true, sfx: true, distance: 0, steerSens: 1 }; }
 function loadSave() {
   const d = defaultSave();
   try {
@@ -39,7 +39,8 @@ function loadSave() {
     if (!raw) return d;
     const s = JSON.parse(raw);
     if (!s || typeof s !== 'object') return d;
-    for (const k of ['crew', 'cash', 'respect', 'carId', 'rivalsBeaten', 'best', 'earned', 'music', 'sfx', 'distance']) if (s[k] !== undefined) d[k] = s[k];
+    for (const k of ['crew', 'cash', 'respect', 'carId', 'rivalsBeaten', 'best', 'earned', 'music', 'sfx', 'distance', 'steerSens']) if (s[k] !== undefined) d[k] = s[k];
+    d.steerSens = clamp(Number(d.steerSens) || 1, 0.5, 1.5);
     if (s.cars && typeof s.cars === 'object') {
       for (const id in s.cars) {
         if (!D.CAR_BY_ID[id] || !s.cars[id] || !s.cars[id].owned) continue;
@@ -126,7 +127,7 @@ export function updateMenuTexts() {
   $('menu-cash').textContent = money(save.cash);
   $('menu-respect').textContent = save.respect;
   $('menu-rank').textContent = D.rankOf(save.respect);
-  $('menu-car').textContent = D.CAR_BY_ID[save.carId].name;
+  $('menu-car').textContent = D.CAR_BY_ID[save.carId].name + ' · ' + (D.CAR_BY_ID[save.carId].plate || '');
   if (document.activeElement !== $('crew-name')) $('crew-name').value = save.crew || '';
   els.loading.classList.add('hidden');
 }
@@ -194,52 +195,78 @@ function toggleDaylight() {
   toast(save.day ? 'DAYLIGHT ON' : 'NIGHT MODE ON');
 }
 function toggleSfx() { ensureAudio(); save.sfx = !save.sfx; writeSave(); audio.setSfxOn(save.sfx); updateToggleLabels(); }
+// P0-11: steering sensitivity slider (0.5 = soft, 1.0 = default, 1.5 = sharp), saved in localStorage.
+function syncSteerUI() {
+  const v = clamp(Number(save.steerSens) || 1, 0.5, 1.5);
+  document.querySelectorAll('.steer-sens').forEach((el) => { if (document.activeElement !== el) el.value = v.toFixed(2); });
+  document.querySelectorAll('.steer-sens-val').forEach((el) => { el.textContent = v.toFixed(2); });
+}
+function bindSteerUI() {
+  document.querySelectorAll('.steer-sens').forEach((el) => {
+    if (el.__sfuBound) return;
+    el.__sfuBound = true;
+    el.addEventListener('input', () => {
+      save.steerSens = clamp(Number(el.value) || 1, 0.5, 1.5);
+      writeSave(); syncSteerUI();
+    });
+  });
+  syncSteerUI();
+}
+
 
 // =================================================================== HUD
 const hud = { speed: $('speed-val'), gear: $('gear'), nitro: $('nitro-fill'), nitroBox: $('nitro'), event: $('hud-event'), pos: $('hud-pos'), cp: $('hud-cp'), time: $('hud-time'), bar: $('hud-bar-fill'), barBox: $('hud-bar'), mm: $('minimap'), count: $('countdown'), toast: $('toast'), boostfx: $('boostfx'), speedlines: $('speedlines'), boostTag: $('boost-tag') };
 const mmCtx = hud.mm.getContext('2d');
 const tachoEl = $('tacho'), tCtx = tachoEl ? tachoEl.getContext('2d') : null;
-let tachoGlow = 0;
-// Round NFS-style dial: rpm sweep 0-9 with redline, needle, gear digit and a blue N2O ring around the rim.
-function drawTacho(kmh, gearF, gearLabel, charge, boosting, elapsed) {
+let tachoGlow = 0, needleNow = 0;
+// Live HUD state (P0-5): written every frame from the live car state in every mode. Tests read this.
+let hudState = { kmh: 0, rpm: 0, gear: 'N', nitro: 1, needle: 0, boosting: false, mode: 'menu' };
+
+// Round dial, laid out in separate zones that never touch the tick ring or each other (P0-6):
+//   outer ring  : N2O charge arc + rpm tick ring (r 0.75R..0.86R) and rpm numerals (r 0.66R)
+//   centre      : needle hub (r <= 0.07R) and needle
+//   lower wedge : big speed number, KM/H label and gear chip, each in its own row
+function drawTacho(kmh, rpm, gearLabel, charge, boosting) {
   if (!tCtx) return;
   const W = tachoEl.width, H = tachoEl.height, cx = W / 2, cy = H / 2, R = W * 0.44;
   const t = tCtx; t.clearRect(0, 0, W, H);
   tachoGlow += ((boosting ? 1 : 0) - tachoGlow) * 0.2;
-  // glass body
   const bg = t.createRadialGradient(cx, cy - R * 0.2, R * 0.1, cx, cy, R * 1.05);
   bg.addColorStop(0, 'rgba(22,34,54,0.94)'); bg.addColorStop(0.72, 'rgba(8,12,22,0.94)'); bg.addColorStop(1, 'rgba(2,4,9,0.96)');
   t.beginPath(); t.arc(cx, cy, R * 1.02, 0, 7); t.fillStyle = bg; t.fill();
   t.lineWidth = 5; t.strokeStyle = 'rgba(130,170,220,0.55)'; t.stroke();
-  // N2O outer arc (cyan ring that drains with nitro charge)
   const a0 = Math.PI * 0.78, a1 = Math.PI * 2.22;
-  t.lineCap = 'round'; t.lineWidth = 13; t.strokeStyle = 'rgba(40,70,100,0.45)';
+  t.lineCap = 'round'; t.lineWidth = 12; t.strokeStyle = 'rgba(40,70,100,0.45)';
   t.beginPath(); t.arc(cx, cy, R * 0.99, a0, a1); t.stroke();
   t.strokeStyle = boosting ? '#9ff6ff' : '#19a9d8'; t.shadowColor = '#19e3ff'; t.shadowBlur = boosting ? 26 + tachoGlow * 22 : 10;
-  t.beginPath(); t.arc(cx, cy, R * 0.99, a0, a0 + (a1 - a0) * Math.max(0, Math.min(1, charge))); t.stroke();
+  const nEnd = a0 + (a1 - a0) * Math.max(0, Math.min(1, charge));
+  if (charge > 0.004) { t.beginPath(); t.arc(cx, cy, R * 0.99, a0, nEnd); t.stroke(); }
   t.shadowBlur = 0;
-  // rpm ticks 0..9
   for (let i = 0; i <= 9; i++) {
     const f = i / 9, a = a0 + (a1 - a0) * f;
-    const r1 = R * 0.80, r2 = R * (i % 1 === 0 ? 0.68 : 0.72);
+    const r1 = R * 0.86, r2 = R * (i >= 7 ? 0.75 : 0.79);
     t.strokeStyle = i >= 7 ? '#ff4054' : '#dfe9f6'; t.lineWidth = i === 0 || i === 9 ? 6 : 4;
     t.beginPath(); t.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); t.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); t.stroke();
-    t.fillStyle = i >= 7 ? '#ff8090' : '#cfe0f4'; t.font = '700 ' + Math.round(W * 0.075) + 'px "Arial Black", Impact, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
-    t.fillText(String(i), cx + Math.cos(a) * R * 0.56, cy + Math.sin(a) * R * 0.56);
+    t.fillStyle = i >= 7 ? '#ff8090' : '#cfe0f4'; t.font = '700 ' + Math.round(W * 0.062) + 'px "Arial Black", Impact, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
+    t.fillText(String(i), cx + Math.cos(a) * R * 0.66, cy + Math.sin(a) * R * 0.66);
   }
-  // needle
-  const rpmPos = Math.max(0, Math.min(1, (gearF - 1) / 6 * 0.94 + (gearLabel === 'N' ? 0.02 : 0)));
-  const na = a0 + (a1 - a0) * rpmPos;
+  needleNow = Math.max(0, Math.min(1, rpm));
+  const na = a0 + (a1 - a0) * needleNow;
   t.strokeStyle = '#ff5566'; t.shadowColor = '#ff3044'; t.shadowBlur = 14; t.lineWidth = 6;
-  t.beginPath(); t.moveTo(cx - Math.cos(na) * R * 0.12, cy - Math.sin(na) * R * 0.12); t.lineTo(cx + Math.cos(na) * R * 0.76, cy + Math.sin(na) * R * 0.76); t.stroke();
-  t.shadowBlur = 0; t.fillStyle = '#e8eef6'; t.beginPath(); t.arc(cx, cy, R * 0.09, 0, 7); t.fill();
-  // integrated readout in the lower half of the dial (gear + speed)
-  t.fillStyle = 'rgba(4,8,14,0.78)'; t.beginPath(); t.arc(cx, cy + R * 0.34, R * 0.38, 0, 7); t.fill();
-  t.fillStyle = '#ffffff'; t.font = 'italic 900 ' + Math.round(W * 0.19) + 'px "Arial Black", Impact, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
-  t.fillText(String(kmh), cx, cy + R * 0.27, R * 0.64);
-  t.fillStyle = '#9fe6ff'; t.font = '700 ' + Math.round(W * 0.062) + 'px "Arial Black", Impact, sans-serif'; t.fillText('KM/H', cx, cy + R * 0.47);
-  t.fillStyle = '#ffd23c'; t.font = 'italic 900 ' + Math.round(W * 0.11) + 'px "Arial Black", Impact, sans-serif'; t.fillText('GEAR ' + gearLabel, cx, cy + R * 0.86);
-  t.fillStyle = '#9fe6ff'; t.font = '700 ' + Math.round(W * 0.05) + 'px "Arial Black", Impact, sans-serif'; t.fillText('N2O', cx + Math.cos(a1 - 0.22) * R * 0.86, cy + Math.sin(a1 - 0.22) * R * 0.86);
+  t.beginPath(); t.moveTo(cx - Math.cos(na) * R * 0.10, cy - Math.sin(na) * R * 0.10); t.lineTo(cx + Math.cos(na) * R * 0.72, cy + Math.sin(na) * R * 0.72); t.stroke();
+  t.shadowBlur = 0; t.fillStyle = '#e8eef6'; t.beginPath(); t.arc(cx, cy, R * 0.07, 0, 7); t.fill();
+  const speedStr = String(Math.round(kmh));
+  t.textAlign = 'center'; t.textBaseline = 'middle';
+  t.fillStyle = '#ffffff'; t.font = 'italic 900 ' + Math.round(W * 0.20) + 'px "Arial Black", Impact, sans-serif';
+  t.fillText(speedStr, cx, cy + R * 0.27, R * 0.80);
+  t.fillStyle = '#9fe6ff'; t.font = '800 ' + Math.round(W * 0.058) + 'px "Arial Black", Impact, sans-serif';
+  t.fillText('KM/H', cx, cy + R * 0.47);
+  const chipW = R * 0.36, chipH = R * 0.17, chipY = cy + R * 0.66;
+  t.fillStyle = 'rgba(255,194,75,0.94)';
+  const rx = cx - chipW / 2, ry = chipY - chipH / 2, rr = chipH * 0.28;
+  t.beginPath(); t.moveTo(rx + rr, ry); t.lineTo(rx + chipW - rr, ry); t.quadraticCurveTo(rx + chipW, ry, rx + chipW, ry + rr); t.lineTo(rx + chipW, ry + chipH - rr); t.quadraticCurveTo(rx + chipW, ry + chipH, rx + chipW - rr, ry + chipH); t.lineTo(rx + rr, ry + chipH); t.quadraticCurveTo(rx, ry + chipH, rx, ry + chipH - rr); t.lineTo(rx, ry + rr); t.quadraticCurveTo(rx, ry, rx + rr, ry); t.closePath(); t.fill();
+  t.fillStyle = '#0a1220'; t.font = 'italic 900 ' + Math.round(W * 0.075) + 'px "Arial Black", Impact, sans-serif';
+  t.fillText('GEAR ' + gearLabel, cx, chipY + 1, chipW * 0.9);
 }
 let toastTimer = null;
 export function toast(msg) {
@@ -252,34 +279,45 @@ export function showCountdown(text, cls) {
 }
 export function renderCountdown(n) { if (n > 0) showCountdown(String(Math.min(3, Math.ceil(n))), ''); }
 
-function updateHUD(inp) {
-  const r = race, p = player; if (!r) return;
+// P0-5: the HUD is driven from the live player state every frame in every mode (race, story, free roam,
+// paused, after restart). It never reads a stale or zeroed copy.
+export function updateHUD(inp) {
+  const p = player, r = race;
   const kmh = Math.round(Math.abs(p.vF) * 3.6);
-  hud.speed.textContent = kmh;
-  const top = p.stats.topSpeed / 3.6;
+  const top = Math.max(1, (p.stats ? p.stats.topSpeed : 200) / 3.6);
   const sf = clamp(Math.abs(p.vF) / top, 0, 1);
   const gear = p.vF < -0.5 ? 'R' : Math.abs(p.vF) < 0.5 ? 'N' : String(Math.min(6, 1 + Math.floor(sf * 6 * 0.999)));
+  const rpm = clamp(0.06 + sf * 0.9, 0, 1);
   p.gear = gear === 'N' || gear === 'R' ? 1 : +gear;
+  p.kmh = kmh; p.rpm = rpm; p.nitro = p.charge;
+  const boosting = !!(p.boosting && (!inp || inp.throttle) && (!r || r.state === 'run'));
+  hudState = { kmh, rpm, gear, nitro: +p.charge.toFixed(4), needle: +needleNow.toFixed(4), boosting, mode: r ? r.kind : 'menu', state: r ? r.state : 'none' };
+  hud.speed.textContent = kmh;
   hud.gear.textContent = gear;
-  hud.nitro.style.width = (p.charge * 100).toFixed(0) + '%';
-  const boosting = p.boosting && inp.throttle && r.state === 'run';
-  hud.nitroBox.classList.toggle('boosting', boosting);
+  hud.nitro.style.width = (clamp(p.charge, 0, 1) * 100).toFixed(1) + '%';
+  if (hud.nitroBox) {
+    hud.nitroBox.classList.toggle('boosting', boosting);
+    hud.nitroBox.classList.toggle('empty', p.charge <= 0.001);
+    hud.nitroBox.setAttribute('data-charge', p.charge.toFixed(3));
+  }
   hud.boostfx.classList.toggle('on', boosting);
   if (hud.speedlines) hud.speedlines.classList.toggle('on', boosting);
   if (hud.boostTag) hud.boostTag.classList.toggle('on', boosting);
-  hud.event.textContent = r.def.name;
-  if (r.kind === 'free') {
-    hud.pos.textContent = 'CRUISE'; hud.cp.textContent = ''; hud.time.textContent = fmtTime(r.elapsed); hud.barBox.style.display = 'none';
-  } else {
-    hud.barBox.style.display = '';
-    hud.pos.textContent = r.rivals.length ? `${r.pos}/${r.rivals.length + 1}` : (r.kind === 'checkpoint' ? 'TIME ATTACK' : 'SOLO');
-    hud.cp.textContent = ` · CP ${Math.min(r.nextCp, r.cps.length)}/${r.cps.length}`;
-    hud.time.textContent = r.kind === 'checkpoint' ? fmtTime(Math.max(0, r.timer)) + ' LEFT' : fmtTime(r.elapsed);
-    hud.time.classList.toggle('low', r.kind === 'checkpoint' && r.timer < 6);
-    hud.bar.style.width = clamp(r.playerS / r.route.total, 0, 1) * 100 + '%';
+  if (r) {
+    hud.event.textContent = r.def.name;
+    if (r.kind === 'free') {
+      hud.pos.textContent = 'CRUISE'; hud.cp.textContent = ''; hud.time.textContent = fmtTime(r.elapsed); hud.barBox.style.display = 'none';
+    } else {
+      hud.barBox.style.display = '';
+      hud.pos.textContent = r.rivals.length ? `${r.pos}/${r.rivals.length + 1}` : (r.kind === 'checkpoint' ? 'TIME ATTACK' : 'SOLO');
+      hud.cp.textContent = ` · CP ${Math.min(r.nextCp, r.cps.length)}/${r.cps.length}`;
+      hud.time.textContent = r.kind === 'checkpoint' ? fmtTime(Math.max(0, r.timer)) + ' LEFT' : fmtTime(r.elapsed);
+      hud.time.classList.toggle('low', r.kind === 'checkpoint' && r.timer < 6);
+      if (r.route && r.route.total) hud.bar.style.width = clamp(r.playerS / r.route.total, 0, 1) * 100 + '%';
+    }
+    drawMinimap();
   }
-  drawMinimap();
-  drawTacho(kmh, sf * 6, gear, p.charge, boosting, r.elapsed);
+  drawTacho(kmh, rpm, gear, p.charge, boosting);
 }
 
 const MM_R = 320; // metres from the centre of the minimap to its edge
@@ -329,7 +367,7 @@ function drawMinimap() {
 
 // =================================================================== menu camera + showcase
 let menuTime = 0;
-const SHOW = { x: 1283, z: -628, yaw: Math.PI }; // Grant Avenue, Chinatown, facing the Dragon Gate
+const SHOW = { x: 1273, z: -600, yaw: Math.PI }; // Grant Avenue road surface, Chinatown, facing the Dragon Gate
 function updateMenuCamera(dt, t) {
   const y0 = terrainHeight(SHOW.x, SHOW.z);
   const a = Math.PI / 2 + Math.sin(t * 0.05) * 0.46, r = 8.2;
@@ -340,6 +378,7 @@ function placeShowcase() {
   if (!player.vis) return;
   player.vis.group.visible = true;
   syncCar(player.vis, SHOW.x, SHOW.z, SHOW.yaw, 0, 0, 0, false);
+  if (player.vis.wheels && player.vis.wheels.resetSteer) player.vis.wheels.resetSteer();
   for (const ch of player.vis.group.children) if (ch.isSpotLight) ch.intensity = save.day ? 70 : 500;
 }
 
@@ -444,12 +483,13 @@ function frame(nowMs) {
         if (blip && (save.cars[save.carId].mods.turbo | 0) > 0 && r.state === 'run') audio.blowoff();
         if (sparks) sparks.update(dt);
         world.update(dt, now, p.x, p.z);
-        updateHUD(inp);
       }
     }
+    // P0-5: the HUD reads the live car state every frame, in every mode (including paused / pick)
+    if (race) updateHUD(paused ? { throttle: false, brake: false, steer: 0, handbrake: false, boost: false } : inp);
   } else {
     menuT += dt;
-    if (player.vis) { for (const f of player.vis.flames) f.visible = false; for (const w of player.vis.wheels.steer) w.rotation.y = 0; }
+    if (player.vis) { for (const f of player.vis.flames) f.visible = false; if (player.vis.wheels.resetSteer) player.vis.wheels.resetSteer(); else for (const w of player.vis.wheels.steer) w.rotation.y = 0; }
     updateMenuCamera(dt, menuT);
     world.update(dt, now, SHOW.x, SHOW.z);
     if (sparks) sparks.update(dt);
@@ -471,6 +511,7 @@ function boot() {
   placeShowcase();
   updateMenuTexts();
   updateToggleLabels();
+  bindSteerUI();
   applyDaylight();
   setMusic('fogline');
   requestAnimationFrame(frame);
@@ -486,6 +527,13 @@ function boot() {
     get paused() { return paused; },
     setDay(v) { save.day = !!v; writeSave(); applyDaylight(); },
     get day() { return !!save.day; },
+    get hud() { return { ...hudState }; },
+    get visRaw() { return player.vis ? player.vis.group : null; },
+    get visApi() { return player.vis; },
+    THREE, surfaceHeight, terrainHeight, ways: sfWays(), get fun() { return funState(); },
+    mapCheck() { return world.mapCheck ? world.mapCheck() : null; },
+    setSteerSens(v) { save.steerSens = clamp(Number(v) || 1, 0.5, 1.5); writeSave(); syncSteerUI(); },
+    rigTest(template, spec, carDef, mods, group) { return buildGlbRigOnly(template, spec, carDef, mods, group, []); },
     ROUTES: D.ROUTES, CARS: D.CARS, SPRINTS: D.SPRINTS, RIVALS: D.RIVALS, CHECKPOINTS: D.CHECKPOINTS,
     startById(kind, id) {
       if (kind === 'rival') startRaceNow('rival', D.RIVALS.find((r) => r.id === id) || D.RIVALS[0]);
@@ -495,7 +543,7 @@ function boot() {
     },
     skipCountdown() { if (race && race.state === 'countdown') race.countdown = 0.02; },
     warpToNextCp() { if (race && race.route && race.nextCp < race.cps.length) { const cp = race.cps[race.nextCp]; player.x = cp.x; player.z = cp.z; player.vx = 0; player.vz = 0; } },
-    placeOnRoute(ahead = 30, speed = 26) { if (race && race.route) { const s = Math.max(0, Math.min(race.route.total - 1, (race.playerS || 0) + ahead)); const p = race.route.sample(s); player.x = p.x; player.z = p.z; player.yaw = Math.atan2(p.dx, p.dz); player.vx = p.dx * speed; player.vz = p.dz * speed; player.vF = speed; player.vL = 0; cameraSnap(); } },
+    placeOnRoute(ahead = 30, speed = 26) { if (race && race.route) { const s = Math.max(0, Math.min(race.route.total - 1, (race.playerS || 0) + ahead)); const p = race.route.sample(s); player.x = p.x; player.z = p.z; player.yaw = Math.atan2(p.dx, p.dz); player.vx = p.dx * speed; player.vz = p.dz * speed; player.vF = speed; player.vL = 0; player.yawRate = 0; cameraSnap(); if (player.vis) syncCar(player.vis, player.x, player.z, player.yaw, player.vF, 0, 0, false); updateHUD({ throttle: true }); } },
     pickFirst() { const b = document.querySelector('#upg-cards .upg-card'); if (b) b.click(); },
     sim(seconds, inp) {
       if (!race) return null;
@@ -511,11 +559,13 @@ function boot() {
           for (const rv of race.rivals) syncCar(rv.vis, rv.x, rv.z, rv.yaw, rv.speed, 0.016, 0, false);
           updateRaceCamera(0.016, input);
           if (sparks) sparks.update(0.016);
+          updateHUD(input);
         }
       }
+      if (race) updateHUD(input);
       return {
         kmh: Math.round(Math.abs(player.vF) * 36) / 10, vF: +player.vF.toFixed(2), vL: +player.vL.toFixed(2), x: +player.x.toFixed(1), z: +player.z.toFixed(1), yaw: +player.yaw.toFixed(2),
-        s: race ? +race.playerS.toFixed(1) : null, state: race ? race.state : 'none', nextCp: race ? race.nextCp : null, elapsed: race ? +race.elapsed.toFixed(2) : null, pos: race ? race.pos : null, charge: +player.charge.toFixed(2), boosting: player.boosting,
+        s: race ? +race.playerS.toFixed(1) : null, state: race ? race.state : 'none', nextCp: race ? race.nextCp : null, elapsed: race ? +race.elapsed.toFixed(2) : null, pos: race ? race.pos : null, charge: +player.charge.toFixed(2), boosting: player.boosting, hud: { ...hudState },
         rival: race && race.rivals[0] ? { s: +race.rivals[0].s.toFixed(1), speed: +race.rivals[0].speed.toFixed(1), finished: race.rivals[0].finished, time: +race.rivals[0].finishTime.toFixed(1) } : null,
       };
     },

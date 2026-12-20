@@ -4,9 +4,9 @@ import * as D from './data.js';
 import { $, clamp, save, audio, world } from './main.js';
 import { funCrash } from './fun.js';
 import { buildCar, disposeCar } from './car.js';
-import { terrainHeight } from './world.js';
+import { terrainHeight, surfaceHeight } from './world.js';
 
-export const player = { x: 1283, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, charge: 1, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1, lastGood: { x: 1283, z: -600, yaw: Math.PI } };
+export const player = { x: 1273, z: -600, yaw: Math.PI, vx: 0, vz: 0, vF: 0, vL: 0, steer: 0, yawRate: 0, charge: 1, nitro: 1, kmh: 0, rpm: 0, boosting: false, rechargeDelay: 0, stats: null, vis: null, gear: 1, lastGood: { x: 1273, z: -600, yaw: Math.PI } };
 let shake = 0, crashSfxCooldown = 0, playerVisSignature = '';
 export let sparks = null;
 
@@ -93,7 +93,13 @@ export function onPlayerCrash(impact, x, z, now) {
 
 export function stepPlayer(dt, inp, now) {
   const p = player, st = p.stats;
-  p.steer += (inp.steer - p.steer) * Math.min(1, dt * 8.5);
+  // P0-11 steering: ramp the input in over ~0.15 s, self-centre faster with damping, and scale by the sensitivity slider.
+  const sens = clamp(Number(save.steerSens) || 1, 0.5, 1.5);
+  const steerTarget = clamp(inp.steer, -1, 1);
+  const centring = Math.abs(steerTarget) < Math.abs(p.steer) || Math.sign(steerTarget) !== Math.sign(p.steer);
+  const steerK = 1 - Math.exp(-dt * (centring ? 11.0 : 6.5));
+  p.steer += (steerTarget - p.steer) * steerK;
+  if (Math.abs(p.steer) < 0.002) p.steer = 0;
   const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
   const rx = -fz, rz = fx;
   let vF = p.vx * fx + p.vz * fz, vL = p.vx * rx + p.vz * rz;
@@ -118,11 +124,20 @@ export function stepPlayer(dt, inp, now) {
   vL *= Math.exp(-grip * dt);
   const speed = Math.abs(vF);
   const steerPow = Math.min(1, speed / 3.2);
-  const delta = 0.54 / (1 + speed * 0.052) * (0.86 + h * 0.018);
-  let yawRate = -p.steer * delta * (vF / 2.65) * yawMul * steerPow;
-  if (hb) yawRate += -p.steer * 0.34 * steerPow;
+  // Speed-sensitive steering: the yaw rate drops sharply as speed rises so high-speed taps stay calm.
+  const delta = 0.58 / (1 + speed * 0.26) * (0.86 + h * 0.018) * sens;
+  let yawRate;
+  if (hb) {
+    // handbrake keeps its old, loose drift feel
+    yawRate = -p.steer * 0.54 / (1 + speed * 0.052) * (vF / 2.65) * yawMul * steerPow - p.steer * 0.34 * steerPow;
+    p.yawRate += (yawRate - p.yawRate) * Math.min(1, dt * 20);
+  } else {
+    const targetYaw = -p.steer * delta * Math.min(2.4, vF / 2.65) * steerPow;
+    // damped yaw: converge on the target rate quickly so the car settles with no second swing
+    p.yawRate += (targetYaw - p.yawRate) * (1 - Math.exp(-dt * 9.0));
+  }
   p.vx = fx * vF + rx * vL; p.vz = fz * vF + rz * vL;
-  p.yaw += yawRate * dt;
+  p.yaw += p.yawRate * dt;
   p.x += p.vx * dt; p.z += p.vz * dt;
   const res = world.collideCircle(p.x, p.z, 1.35);
   if (res.hit) {
@@ -149,36 +164,49 @@ export function stepPlayer(dt, inp, now) {
   const valid = isFinite(p.x) && isFinite(p.z) && isFinite(gy) && gy > -0.6;
   if (valid) { p.lastGood = { x: p.x, z: p.z, yaw: p.yaw }; }
   else if (p.lastGood) {
-    p.x = p.lastGood.x; p.z = p.lastGood.z; p.yaw = p.lastGood.yaw; p.vx = 0; p.vz = 0; p.vF = 0; p.vL = 0; p.boosting = false;
+    p.x = p.lastGood.x; p.z = p.lastGood.z; p.yaw = p.lastGood.yaw; p.vx = 0; p.vz = 0; p.vF = 0; p.vL = 0; p.yawRate = 0; p.boosting = false;
   }
   const fy = Math.sin(p.yaw), gy2 = Math.cos(p.yaw);
   p.vF = p.vx * fy + p.vz * gy2; p.vL = -p.vx * gy2 + p.vz * fy;
+  p.kmh = Math.abs(p.vF) * 3.6;
+  p.nitro = p.charge;
 }
 
 export function updateNitro(dt, inp) {
   const p = player;
-  if (inp.boost && inp.throttle && p.charge > 0.06) {
+  if (inp.boost && inp.throttle && p.charge > 0.001) {
     if (!p.boosting) { p.boosting = true; audio.boostStart(); addShake(0.25); }
     p.charge -= dt / p.stats.boostTime;
     if (p.charge <= 0) { p.charge = 0; p.boosting = false; p.rechargeDelay = 1.4; }
   } else if (p.boosting) { p.boosting = false; p.rechargeDelay = 1.0; }
+  // holding boost at 0 charge never flickers the boost on and never recharges while the button is held
+  const wantBoost = !!(inp.boost && inp.throttle);
+  if (wantBoost && p.charge <= 0.001) { p.boosting = false; p.rechargeDelay = Math.max(p.rechargeDelay, 0.4); }
   if (!p.boosting) {
     p.rechargeDelay = Math.max(0, p.rechargeDelay - dt);
-    if (p.rechargeDelay <= 0) p.charge = Math.min(1, p.charge + dt / 5.0);
+    if (p.rechargeDelay <= 0) p.charge = Math.min(1, p.charge + dt / 2.5);
   }
+  p.nitro = p.charge;
 }
 
 export function syncCar(vis, x, z, yaw, fwdSpeed, dt, steer, boosting, visualRoll = 0, braking = false) {
-  const y = terrainHeight(x, z);
+  // P0-2: ground height is resolved per wheel against the real road / sidewalk / terrain surface, never the raw
+  // terrain, so the car sits on the road and on the menu porch instead of sinking into it.
+  const y = surfaceHeight(x, z);
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
-  const hF = terrainHeight(x + fx * 1.3, z + fz * 1.3), hB = terrainHeight(x - fx * 1.3, z - fz * 1.3);
-  const hP = terrainHeight(x + fz * 0.8, z - fx * 0.8), hM = terrainHeight(x - fz * 0.8, z + fx * 0.8);
+  const hF = surfaceHeight(x + fx * 1.3, z + fz * 1.3), hB = surfaceHeight(x - fx * 1.3, z - fz * 1.3);
+  const hP = surfaceHeight(x + fz * 0.8, z - fx * 0.8), hM = surfaceHeight(x - fz * 0.8, z + fx * 0.8);
   const pitch = Math.atan2(hB - hF, 2.6), roll = Math.atan2(hP - hM, 1.6);
-  vis.group.position.set(x, y + 0.02, z);
+  vis.group.position.set(x, y + 0.015, z);
   vis.group.rotation.set(pitch, yaw, roll + visualRoll, 'YXZ');
-  const R = vis.dims.wheelR;
-  for (const w of vis.wheels.spin) w.rotation.x += (fwdSpeed * dt) / R;
-  for (const w of vis.wheels.steer) w.rotation.y = -steer * 0.42;
+  const R = vis.dims.wheelR || 0.35;
+  if (vis.wheels && typeof vis.wheels.roll === 'function') {
+    vis.wheels.roll((fwdSpeed * dt) / R);
+    vis.wheels.setSteer(-steer * 0.42);
+  } else {
+    for (const w of (vis.wheels ? vis.wheels.spin : [])) w.rotation.x += (fwdSpeed * dt) / R;
+    for (const w of (vis.wheels ? vis.wheels.steer : [])) w.rotation.y = -steer * 0.42;
+  }
   for (const f of vis.flames) {
     f.visible = !!boosting;
     if (boosting) { const s = (0.8 + Math.random() * 0.7) * (f.userData.size || 1); f.scale.set(1 + Math.random() * 0.25, 1 + Math.random() * 0.25, s); }
