@@ -41,14 +41,14 @@ jobs:
       - run: npm ci
       - name: Install Playwright Chromium
         run: |
-          npm i --no-save playwright
+          npm i --no-save playwright pngjs
           npx playwright install --with-deps chromium
       - name: Build street data from OpenStreetMap if missing (ODbL)
         run: |
           if [ ! -f src/sfdata.js ]; then bash scripts/osm-tools/build-sfdata.sh; fi
       - name: Build elevation grid from AWS Terrain Tiles if missing (PHASE5)
         run: |
-          if [ ! -f src/sfdem-data.js ]; then npm i --no-save pngjs && node scripts/build-dem.mjs; fi
+          if [ ! -f src/sfdem-data.js ]; then node scripts/build-dem.mjs; fi
       - name: Build embedded textures from ambientCG if missing (CC0)
         run: |
           if [ ! -f src/textures.js ]; then node scripts/build-textures.mjs; fi
