@@ -114,10 +114,10 @@ function placeCamera(p, view) {
     z: p.z + Math.cos(yawAngle) * lookBack,
     y: terrainHeight(p.x, p.z) + view.up + state.pitch,
   };
-  // the camera sits `lookBack` further along the same line from the look point
+  // chase camera sits BEHIND the car and looks forward past it
   let want = {
-    x: p.x + Math.sin(yawAngle) * (lookBack + Math.max(0.6, dist - 0.45)),
-    z: p.z + Math.cos(yawAngle) * (lookBack + Math.max(0.6, dist - 0.45)),
+    x: p.x - Math.sin(yawAngle) * dist,
+    z: p.z - Math.cos(yawAngle) * dist,
     y: look.y,
   };
   // pull-in loop: bring the camera closer until the line to the look point is clear and the

@@ -594,10 +594,9 @@ function frame(nowMs) {
         const r = race, p = player;
         airPost(p, dt, inp); // PHASE5
         updateRaceCamera(dt, inp);
-        camKeys.updateCamera(dt, player, raceCam); // CAMERA HOTKEYS: free view, orbit and pitch (Q/E pan still runs in updateRaceCamera)
-        if (camKeys.cameraState().orbit !== 0 || camKeys.cameraState().pitch !== 0 || camKeys.cameraState().dist > 0 || camKeys.cameraState().view !== 'chase' && camKeys.cameraState().orbit !== 0) {
-          // free camera: orbit/pitch/distance on the chase rig; Q/E pan still works on top
-        }
+        // CAMERA HOTKEYS: only override the chase camera when a free view / orbit / pitch / distance is active.
+        const cs = camKeys.cameraState();
+        if (cs.orbit !== 0 || cs.pitch !== 0 || cs.dist > 0 || cs.view !== 'chase') camKeys.updateCamera(dt, player, raceCam);
         updateGuide(dt, now, r, p);
         const top = p.stats.topSpeed / 3.6, sf = clamp(Math.abs(p.vF) / top, 0, 1);
         const boosting = p.boosting && inp.throttle && r.state === 'run';
@@ -707,7 +706,8 @@ function boot() {
           airVisual(p.vis, p, 0.016); // PHASE5
           for (const rv of race.rivals) syncCar(rv.vis, rv.x, rv.z, rv.yaw, rv.speed, 0.016, 0, false);
           updateRaceCamera(0.016, input);
-          camKeys.updateCamera(0.016, p, raceCam); // CAMERA HOTKEYS: same free view in sim steps
+          const cs2 = camKeys.cameraState();
+          if (cs2.orbit !== 0 || cs2.pitch !== 0 || cs2.dist > 0 || cs2.view !== 'chase') camKeys.updateCamera(0.016, p, raceCam); // CAMERA HOTKEYS: same free view in sim steps
           if (sparks) sparks.update(0.016);
           updateHUD(input);
         }
