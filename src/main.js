@@ -15,6 +15,8 @@ import { airPre, airPost, airVisual, airInfo, initAir, setAirCollider } from './
 export { startRaceNow, startFreeRoam };
 import { initGuide, updateGuide } from './guide.js';
 import { initFun, funReset, funPop, funState } from './fun.js';
+import { initSoundUI } from './soundui.js'; // PHASE6
+import { initRevTest } from './revtest.js'; // PHASE6
 
 export const $ = (id) => document.getElementById(id);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -112,8 +114,9 @@ export function setScreen(name) {
   if (name === 'garage') fx.setView(showroom.scene, showroom.camera);
   else fx.setView(world.scene, name === 'race' || name === 'results' ? raceCam : menuCam);
   els.pause.classList.add('hidden');
+  audio.setAmbience(name === 'garage' ? 'garage' : name === 'race' ? 'race' : 'city'); // PHASE6
 }
-function setMusicLabel(name) { const el = $('music-name'); if (el) el.textContent = save.music ? (D.TRACK_NAMES[name] || '—') : 'MUTED'; }
+function setMusicLabel(name) { const el = $('music-name'); if (el) el.textContent = save.music ? ((audio.trackTitle /* PHASE6 */) || D.TRACK_NAMES[name] || '—') : 'MUTED'; }
 export function setMusic(name) { if (audio.ready) audio.play(name); setMusicLabel(name); updateToggleLabels(); }
 export function syncMusicForScreen() {
   if (!audio.ready) return;
@@ -477,17 +480,16 @@ function frame(nowMs) {
         syncCar(p.vis, p.x, p.z, p.yaw, p.vF, dt, p.steer, boosting, clamp(-p.steer * Math.abs(p.vF) * 0.001, -0.05, 0.05), inp.brake && p.vF > 1);
         airVisual(p.vis, p, dt); // PHASE5
         for (const rv of r.rivals) syncCar(rv.vis, rv.x, rv.z, rv.yaw, rv.speed, dt, 0, false, 0, rv.finished);
+        // PHASE6: one call drives the whole car voice (rpm/load, gear shift cut, limiter, turbo spool + BOV, lift-off pops, nitrous, tyres, EV)
         const inRun = r.state === 'run' || r.state === 'countdown' || r.state === 'pick';
         const gearF = sf * 6, g = Math.min(6, Math.floor(gearF) + 1), within = gearF - (g - 1);
-        const blip = g !== prevGear && inp.throttle && r.state === 'run';
-        prevGear = blip ? g : prevGear;
         const rpm = clamp(0.2 + within * 0.72 + (inp.throttle ? 0.06 : 0) + (r.state === 'countdown' && inp.throttle ? 0.3 : 0), 0, 1);
-        audio.updateEngine(rpm, inp.throttle ? 1 : 0, boosting, inRun);
-        const slip = Math.abs(p.vL);
-        const scr = r.state === 'run' ? clamp((slip - 2.4) / 6.2, 0, 1) + (inp.handbrake && Math.abs(p.vF) > 4 ? 0.35 : 0) : 0;
-        audio.setScreech(clamp(scr, 0, 1));
-        audio.setBoost(boosting ? 1 : 0);
-        if (blip && (save.cars[save.carId].mods.turbo | 0) > 0 && r.state === 'run') audio.blowoff();
+        audio.updateCar(dt, {
+          rpm, gear: g, gearF, throttle: inp.throttle ? 1 : 0, boosting: boosting ? 1 : 0, active: inRun, running: r.state === 'run',
+          vF: p.vF, slip: Math.abs(p.vL), handbrake: !!inp.handbrake, braking: !!inp.brake,
+          turboMod: save.cars[save.carId].mods.turbo | 0, exhaustMod: save.cars[save.carId].mods.exhaust | 0,
+        });
+        prevGear = g;
         if (sparks) sparks.update(dt);
         world.update(dt, now, p.x, p.z);
       }
@@ -521,6 +523,8 @@ function boot() {
   bindSteerUI();
   applyDaylight();
   setMusic('fogline');
+  initSoundUI({ audio, save, writeSave, updateToggleLabels, ensureAudio }); // PHASE6
+  initRevTest({ audio, save, cars: D.CARS, carById: D.CAR_BY_ID }); // PHASE6
   requestAnimationFrame(frame);
   window.__sfu = {
     save, player, audio, world,
