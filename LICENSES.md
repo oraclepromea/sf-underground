@@ -33,6 +33,11 @@ SF Underground bundles third-party data and textures. All other code, models, sk
 - Source: https://threejs.org, bundled as `vendor/three-bundle.js` (Three.js core, EffectComposer, RenderPass, UnrealBloomPass, OutputPass).
 - Licence: MIT, https://github.com/mrdoob/three.js/blob/dev/LICENSE
 
+## Engine sounds - original work
+
+- The engine and EV audio is original procedural Web Audio synthesis written for this project (oscillators, waveshaper, filtered noise, electric whine). No recorded samples are embedded.
+- CC0 recordings on https://archive.org/details/car-engines were reviewed but not embedded: the build environment has no audio encoder to trim and re-encode them, and the game must run from `file://`.
+
 ## Not used
 
 - Poly Haven HDRIs and textures (CC0): not embedded. The sky is generated in code.

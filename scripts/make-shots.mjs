@@ -37,6 +37,11 @@ const browser = await chromium.launch(launch);
   await page.waitForTimeout(2200);
   await jpg('menu');
 
+  // daylight mode from the same menu
+  await page.click('#btn-day'); await page.waitForTimeout(2800);
+  await jpg('menu-day');
+  await page.click('#btn-day'); await page.waitForTimeout(1800);
+
   await page.click('#btn-garage');
   await page.waitForTimeout(2500);
   for (const sel of ['[data-key="engine"][data-val="1"]', '[data-key="turbo"][data-val="1"]', '[data-key="spoiler"][data-val="2"]', '[data-paint="cobalt"]', '[data-key="tint"][data-val="2"]', '[data-neon="#00e5ff"]']) {
@@ -95,13 +100,23 @@ const browser = await chromium.launch(launch);
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.click('#pause-quit'); await page.waitForTimeout(1200);
 
-  // Mission District Dash: 24th to 16th on Mission and Valencia
+  // Golden Gate Bridge blast
+  await runRace('sprint', 'spr_goldengate');
+  await page.evaluate(() => { window.__sfu.placeOnRoute(34, 28); window.__sfu.sim(1.2, { throttle: true }); });
+  await page.waitForTimeout(2200);
+  await jpg('goldengate');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  await page.click('#pause-quit'); await page.waitForTimeout(1200);
+
+  // Mission District Dash in daylight: 24th to 16th on Mission and Valencia
+  await page.evaluate(() => window.__sfu.setDay(true));
   await runRace('sprint', 'spr_mission');
   await page.evaluate(() => { window.__sfu.placeOnRoute(30, 22); window.__sfu.sim(1.2, { throttle: true }); });
   await page.waitForTimeout(2200);
-  await jpg('mission');
+  await jpg('mission-day');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   await page.click('#pause-quit'); await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__sfu.setDay(false));
 
   // Free Roam: Grant Avenue, Chinatown, heading for the Dragon Gate
   await page.evaluate(() => window.__sfu.startById('free', 'x'));

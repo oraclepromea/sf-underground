@@ -65,6 +65,10 @@ export function ensurePlayerVisual(force = false) {
   player.vis = vis;
   player.stats = D.computeStats(carDef, save.cars[save.carId].mods);
   player.charge = 1; player.boosting = false;
+  // put the car on the road at once so it is visible on the very first rendered frame, and pick its engine voice
+  vis.group.visible = true;
+  syncCar(vis, player.x, player.z, player.yaw, 0, 0, 0, false);
+  audio.setEngineType(carDef.eng || 'v8');
 }
 
 export function applyUpgradeRefresh() {

@@ -108,6 +108,7 @@ initFun({
 const els = { menu: $('menu'), events: $('events'), garage: $('garage'), hud: $('hud'), pause: $('pause'), results: $('results'), loading: $('loading'), audiobar: $('audiobar') };
 export function setScreen(name) {
   screen = name;
+  paused = false; // leaving or entering a screen always clears a stale pause, so the next race can never start frozen
   const map = { menu: els.menu, events: els.events, garage: els.garage, race: els.hud, results: els.results };
   for (const k in map) map[k].classList.toggle('hidden', k !== name);
   els.audiobar.classList.toggle('hidden', name === 'race' || name === 'results');
@@ -180,13 +181,73 @@ function updateToggleLabels() {
   $('btn-sfx').classList.toggle('off', !save.sfx);
   $('btn-music').classList.toggle('off', !save.music);
   setMusicLabel(audio.trackName || 'fogline');
+  const db = $('btn-day'); if (db) db.textContent = save.day ? 'DAYLIGHT' : 'NIGHT';
 }
 function toggleMusic() { ensureAudio(); save.music = !save.music; writeSave(); audio.setMusicOn(save.music); updateToggleLabels(); }
+// ---- day / night: night neon is the default; day swaps in the sun, blue sky, haze and real shadows
+function applyDaylight() {
+  const on = !!save.day;
+  world.setDaylight(on);
+  renderer.toneMappingExposure = on ? 0.95 : 1.06;
+  const b = $('btn-day');
+  if (b) b.textContent = on ? 'DAYLIGHT' : 'NIGHT';
+  const tag = document.querySelector('.tagline');
+  if (tag) tag.innerHTML = on ? 'SAN FRANCISCO <i>·</i> DAYLIGHT' : 'SAN FRANCISCO <i>·</i> AFTER DARK';
+  document.body.classList.toggle('day', on);
+  for (const ch of player.vis?.group?.children || []) if (ch.isSpotLight) ch.intensity = on ? 70 : 500;
+}
+function toggleDaylight() {
+  ensureAudio(); save.day = !save.day; writeSave(); applyDaylight(); audio.click();
+  toast(save.day ? 'DAYLIGHT ON' : 'NIGHT MODE ON');
+}
 function toggleSfx() { ensureAudio(); save.sfx = !save.sfx; writeSave(); audio.setSfxOn(save.sfx); updateToggleLabels(); }
 
 // =================================================================== HUD
 const hud = { speed: $('speed-val'), gear: $('gear'), nitro: $('nitro-fill'), nitroBox: $('nitro'), event: $('hud-event'), pos: $('hud-pos'), cp: $('hud-cp'), time: $('hud-time'), bar: $('hud-bar-fill'), barBox: $('hud-bar'), mm: $('minimap'), count: $('countdown'), toast: $('toast'), boostfx: $('boostfx'), speedlines: $('speedlines'), boostTag: $('boost-tag') };
 const mmCtx = hud.mm.getContext('2d');
+const tachoEl = $('tacho'), tCtx = tachoEl ? tachoEl.getContext('2d') : null;
+let tachoGlow = 0;
+// Round NFS-style dial: rpm sweep 0-9 with redline, needle, gear digit and a blue N2O ring around the rim.
+function drawTacho(kmh, gearF, gearLabel, charge, boosting, elapsed) {
+  if (!tCtx) return;
+  const W = tachoEl.width, H = tachoEl.height, cx = W / 2, cy = H / 2, R = W * 0.44;
+  const t = tCtx; t.clearRect(0, 0, W, H);
+  tachoGlow += ((boosting ? 1 : 0) - tachoGlow) * 0.2;
+  // glass body
+  const bg = t.createRadialGradient(cx, cy - R * 0.2, R * 0.1, cx, cy, R * 1.05);
+  bg.addColorStop(0, 'rgba(22,34,54,0.94)'); bg.addColorStop(0.72, 'rgba(8,12,22,0.94)'); bg.addColorStop(1, 'rgba(2,4,9,0.96)');
+  t.beginPath(); t.arc(cx, cy, R * 1.02, 0, 7); t.fillStyle = bg; t.fill();
+  t.lineWidth = 5; t.strokeStyle = 'rgba(130,170,220,0.55)'; t.stroke();
+  // N2O outer arc (cyan ring that drains with nitro charge)
+  const a0 = Math.PI * 0.78, a1 = Math.PI * 2.22;
+  t.lineCap = 'round'; t.lineWidth = 13; t.strokeStyle = 'rgba(40,70,100,0.45)';
+  t.beginPath(); t.arc(cx, cy, R * 0.99, a0, a1); t.stroke();
+  t.strokeStyle = boosting ? '#9ff6ff' : '#19a9d8'; t.shadowColor = '#19e3ff'; t.shadowBlur = boosting ? 26 + tachoGlow * 22 : 10;
+  t.beginPath(); t.arc(cx, cy, R * 0.99, a0, a0 + (a1 - a0) * Math.max(0, Math.min(1, charge))); t.stroke();
+  t.shadowBlur = 0;
+  // rpm ticks 0..9
+  for (let i = 0; i <= 9; i++) {
+    const f = i / 9, a = a0 + (a1 - a0) * f;
+    const r1 = R * 0.80, r2 = R * (i % 1 === 0 ? 0.68 : 0.72);
+    t.strokeStyle = i >= 7 ? '#ff4054' : '#dfe9f6'; t.lineWidth = i === 0 || i === 9 ? 6 : 4;
+    t.beginPath(); t.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); t.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); t.stroke();
+    t.fillStyle = i >= 7 ? '#ff8090' : '#cfe0f4'; t.font = '700 ' + Math.round(W * 0.075) + 'px "Arial Black", Impact, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
+    t.fillText(String(i), cx + Math.cos(a) * R * 0.56, cy + Math.sin(a) * R * 0.56);
+  }
+  // needle
+  const rpmPos = Math.max(0, Math.min(1, (gearF - 1) / 6 * 0.94 + (gearLabel === 'N' ? 0.02 : 0)));
+  const na = a0 + (a1 - a0) * rpmPos;
+  t.strokeStyle = '#ff5566'; t.shadowColor = '#ff3044'; t.shadowBlur = 14; t.lineWidth = 6;
+  t.beginPath(); t.moveTo(cx - Math.cos(na) * R * 0.12, cy - Math.sin(na) * R * 0.12); t.lineTo(cx + Math.cos(na) * R * 0.76, cy + Math.sin(na) * R * 0.76); t.stroke();
+  t.shadowBlur = 0; t.fillStyle = '#e8eef6'; t.beginPath(); t.arc(cx, cy, R * 0.09, 0, 7); t.fill();
+  // integrated readout in the lower half of the dial (gear + speed)
+  t.fillStyle = 'rgba(4,8,14,0.78)'; t.beginPath(); t.arc(cx, cy + R * 0.34, R * 0.38, 0, 7); t.fill();
+  t.fillStyle = '#ffffff'; t.font = 'italic 900 ' + Math.round(W * 0.19) + 'px "Arial Black", Impact, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle';
+  t.fillText(String(kmh), cx, cy + R * 0.27, R * 0.64);
+  t.fillStyle = '#9fe6ff'; t.font = '700 ' + Math.round(W * 0.062) + 'px "Arial Black", Impact, sans-serif'; t.fillText('KM/H', cx, cy + R * 0.47);
+  t.fillStyle = '#ffd23c'; t.font = 'italic 900 ' + Math.round(W * 0.11) + 'px "Arial Black", Impact, sans-serif'; t.fillText('GEAR ' + gearLabel, cx, cy + R * 0.86);
+  t.fillStyle = '#9fe6ff'; t.font = '700 ' + Math.round(W * 0.05) + 'px "Arial Black", Impact, sans-serif'; t.fillText('N2O', cx + Math.cos(a1 - 0.22) * R * 0.86, cy + Math.sin(a1 - 0.22) * R * 0.86);
+}
 let toastTimer = null;
 export function toast(msg) {
   hud.toast.textContent = msg; hud.toast.classList.add('show');
@@ -225,6 +286,7 @@ function updateHUD(inp) {
     hud.bar.style.width = clamp(r.playerS / r.route.total, 0, 1) * 100 + '%';
   }
   drawMinimap();
+  drawTacho(kmh, sf * 6, gear, p.charge, boosting, r.elapsed);
 }
 
 const MM_R = 320; // metres from the centre of the minimap to its edge
@@ -285,7 +347,7 @@ function placeShowcase() {
   if (!player.vis) return;
   player.vis.group.visible = true;
   syncCar(player.vis, SHOW.x, SHOW.z, SHOW.yaw, 0, 0, 0, false);
-  for (const ch of player.vis.group.children) if (ch.isSpotLight) ch.intensity = 500;
+  for (const ch of player.vis.group.children) if (ch.isSpotLight) ch.intensity = save.day ? 70 : 500;
 }
 
 // =================================================================== input
@@ -331,6 +393,7 @@ $('btn-garage').addEventListener('click', () => { audio.click(); openGarage(); }
 $('btn-cruise').addEventListener('click', () => { audio.click(); startFreeRoam(); });
 $('btn-music').addEventListener('click', (e) => { e.stopPropagation(); toggleMusic(); });
 $('btn-sfx').addEventListener('click', (e) => { e.stopPropagation(); toggleSfx(); });
+$('btn-day')?.addEventListener('click', (e) => { e.stopPropagation(); toggleDaylight(); });
 $('btn-pause').addEventListener('click', () => setPaused(true));
 $('pause-resume').addEventListener('click', () => { audio.click(); setPaused(false); });
 $('pause-restart').addEventListener('click', () => { audio.click(); if (race) { const k = race.kind, d = race.def; setPaused(false); if (k === 'free') startFreeRoam(); else startRaceNow(k, d); } });
@@ -423,6 +486,7 @@ function boot() {
   placeShowcase();
   updateMenuTexts();
   updateToggleLabels();
+  applyDaylight();
   setMusic('fogline');
   requestAnimationFrame(frame);
   window.__sfu = {
@@ -432,6 +496,10 @@ function boot() {
     get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1) }; },
     get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
     get screen() { return screen; },
+    get paused() { return paused; },
+    setDay(v) { save.day = !!v; writeSave(); applyDaylight(); },
+    get day() { return !!save.day; },
+    ROUTES: D.ROUTES, CARS: D.CARS,
     startById(kind, id) {
       if (kind === 'rival') startRaceNow('rival', D.RIVALS.find((r) => r.id === id) || D.RIVALS[0]);
       else if (kind === 'sprint') startRaceNow('sprint', D.SPRINTS.find((s) => s.id === id) || D.SPRINTS[0]);

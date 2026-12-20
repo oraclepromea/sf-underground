@@ -9,6 +9,7 @@ const STYLES = {
   sedan:    { L: 4.72, W: 1.90, wb: 2.80, wr: 0.36, tw: 0.25, roof: 1.44, belt: 0.95 },
   muscle:   { L: 4.86, W: 1.98, wb: 2.86, wr: 0.37, tw: 0.28, roof: 1.33, belt: 0.93 },
   super:    { L: 4.66, W: 2.00, wb: 2.76, wr: 0.35, tw: 0.30, roof: 1.14, belt: 0.86 },
+  suv:      { L: 5.38, W: 2.06, wb: 3.38, wr: 0.44, tw: 0.31, roof: 1.86, belt: 1.22 },
 };
 
 function shapeOf(pts) { const sh = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? sh.lineTo(-z, y) : sh.moveTo(-z, y))); sh.closePath(); return sh; }
@@ -30,10 +31,13 @@ function extrude(pts, W, bevel, taper, hl) {
 // ---- body profiles per style (z forward, y up)
 function profile(style) {
   const s = STYLES[style], hl = s.L / 2, b = s.belt;
-  const nose = style === 'super' ? 0.46 : style === 'muscle' ? 0.74 : 0.60;
-  const hood = style === 'muscle' ? b - 0.05 : style === 'super' ? b - 0.14 : b - 0.12;
+  let nose = style === 'super' ? 0.46 : style === 'muscle' ? 0.74 : 0.60;
+  let hood = style === 'muscle' ? b - 0.05 : style === 'super' ? b - 0.14 : b - 0.12;
   const deck = style === 'hatch' ? b + 0.10 : style === 'super' ? b + 0.03 : b + 0.05;
-  const lower = [
+  const lower = style === 'suv' ? [
+    [-hl, 0.42], [-hl, s.belt - 0.02], [-hl + 0.12, s.belt + 0.02], [-hl * 0.3, s.belt + 0.03], [hl * 0.3, s.belt], [hl * 0.62, s.belt - 0.03], [hl - 0.22, s.belt - 0.06], [hl, s.belt - 0.16], [hl, 0.4],
+    [hl - 0.18, 0.30], [hl - 0.78, 0.26], [-hl + 0.78, 0.26], [-hl + 0.18, 0.30],
+  ] : [
     [-hl, 0.33], [-hl, deck - 0.14], [-hl + 0.09, deck], [-hl + 0.7, deck + 0.015], [-hl * 0.2, b + 0.025], [hl * 0.22, b], [hl * 0.52, b - 0.045], [hl - 0.5, hood + 0.035], [hl - 0.14, hood - 0.01], [hl, nose], [hl, 0.3],
     [hl - 0.16, 0.225], [hl - 0.72, 0.195], [-hl + 0.72, 0.195], [-hl + 0.16, 0.225],
   ];
@@ -43,8 +47,10 @@ function profile(style) {
   else if (style === 'fastback') cabin = [[-hl + 0.28, b - 0.02], [-hl + 0.5, s.roof - 0.11], [-hl + 0.95, s.roof], [0.25, s.roof - 0.02], [1.12, b - 0.02]];
   else if (style === 'sedan') cabin = [[-hl + 0.82, b - 0.02], [-hl + 0.62, s.roof - 0.05], [-hl + 0.26, s.roof], [0.28, s.roof], [1.04, b - 0.02]];
   else if (style === 'muscle') cabin = [[-hl + 0.74, b - 0.02], [-hl + 0.52, s.roof - 0.06], [-hl + 0.1, s.roof], [0.02, s.roof - 0.01], [0.92, b - 0.02]];
+  else if (style === 'suv') cabin = [[-hl + 0.42, b - 0.01], [-hl + 0.52, s.roof - 0.06], [-hl + 0.82, s.roof], [0.42, s.roof], [0.72, s.roof - 0.04], [1.32, b - 0.02]];
   else cabin = [[-hl + 0.52, b - 0.02], [-hl + 0.2, s.roof - 0.03], [-hl + 0.55, s.roof - 0.005], [0.0, s.roof], [0.34, s.roof - 0.04], [1.08, b - 0.02]];
   if (style === 'super') cabin.splice(2, 1);
+  if (style === 'suv') { nose = 0.74; hood = b - 0.06; }
   const roof = [[cabin[1][0] + 0.1, cabin[1][1] + 0.012], [cabin[2][0], cabin[2][1] + 0.035], [cabin[3][0], cabin[3][1] + 0.035], [cabin[4][0] - 0.1, cabin[4][1] + 0.008], [cabin[4][0] - 0.14, cabin[4][1] - 0.04], [cabin[1][0] + 0.16, cabin[1][1] - 0.04]];
   return { lower, cabin, roof, nose, hood, deck, rear: cabin[0][0], wsBase: cabin[cabin.length - 1][0] };
 }
@@ -163,6 +169,44 @@ export function buildCar(carDef, mods) {
   for (const sx of [-1, 1]) add(box(0.2, 0.11, 0.055), tailMat, sx * (BW / 2 - 0.16), P.deck - 0.15, -hl + 0.05);
   add(box(0.46, 0.09, 0.03), chrome, 0, 0.42, -hl + 0.1);
 
+  // panel details: door seams, handles, mirrors, grille, plates, badges, fuel flap, roof fin
+  const seam = mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x05060a, metalness: 0.2, roughness: 0.7 })) - 1];
+  const isEV = carDef.eng === 'ev';
+  for (const sx of [-1, 1]) {
+    // door shut lines (thin dark inset strips on the body side)
+    for (const dz of [P.wsBase - 0.05, -0.25, -hl + 0.95]) {
+      if (dz > hl - 0.3 || dz < -hl + 0.35) continue;
+      add(box(0.022, (P.hood + s.belt) * 0.36, 0.03), seam, sx * (BW / 2 + 0.002), (s.belt + 0.36) * 0.5 + 0.04, dz);
+    }
+    // door handles
+    add(box(0.045, 0.035, 0.2), chrome, sx * (BW / 2 + 0.03), s.belt - 0.2, -0.1);
+    add(box(0.045, 0.035, 0.2), chrome, sx * (BW / 2 + 0.03), s.belt - 0.2, -hl + 1.15);
+    // door mirror: stalk + rounded housing
+    add(box(0.12, 0.035, 0.05), dark, sx * (BW / 2 + 0.06), s.belt + 0.03, P.wsBase - 0.34);
+    const mh = add(new THREE.SphereGeometry(0.085, 12, 8), paint, sx * (BW / 2 + 0.15), s.belt + 0.07, P.wsBase - 0.36); mh.scale.set(1.25, 0.72, 0.8);
+    // side skirt blades
+    add(box(0.06, 0.07, s.wb * 0.78), carbon, sx * (BW / 2 + 0.02), 0.21, 0);
+  }
+  if (isEV) {
+    // light bars: one slim strip across the nose and the tail
+    add(box(BW * 0.86, 0.035, 0.05), headMat, 0, ny + 0.1, hl - 0.01);
+    add(box(BW * 0.88, 0.035, 0.05), tailMat, 0, P.deck - 0.16, -hl + 0.02);
+  } else {
+    // grille: dark mesh with a chrome surround
+    add(box(BW * 0.44, 0.2, 0.05), seam, 0, ny - 0.03, hl - 0.012);
+    add(box(BW * 0.48, 0.02, 0.04), chrome, 0, ny + 0.085, hl - 0.008);
+    add(box(BW * 0.48, 0.02, 0.04), chrome, 0, ny - 0.14, hl - 0.008);
+  }
+  // number plates front and rear
+  add(box(0.36, 0.11, 0.02), mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.5, metalness: 0.1 })) - 1], 0, 0.36, -hl - 0.005);
+  add(box(0.32, 0.09, 0.02), mats[mats.push(new THREE.MeshStandardMaterial({ color: 0xe9edf2, roughness: 0.5, metalness: 0.1 })) - 1], 0, ny - 0.15, hl + 0.005);
+  // badges
+  add(box(0.09, 0.045, 0.02), chrome, 0, P.deck - 0.29, -hl + 0.012);
+  // rear diffuser
+  add(box(BW * 0.78, 0.09, 0.14), carbon, 0, 0.24, -hl + 0.02);
+  // shark fin antenna
+  if (carDef.style !== 'suv') { const fin = add(new THREE.ConeGeometry(0.035, 0.14, 6), dark, 0, s.roof + 0.06, -hl * 0.35); fin.scale.set(0.7, 1, 2.4); }
+
   // hood scoop for turbo cars
   if (mods.turbo >= 1) add(box(0.44, 0.07, 0.56), dark, 0, P.hood + 0.035, hl * 0.56, 0.05);
 
@@ -182,12 +226,12 @@ export function buildCar(carDef, mods) {
 
   // exhaust tips + boost flames
   const tips = mods.turbo >= 2 || mods.exhaust >= 2 ? [-0.46, 0.46] : [-0.44, 0.44];
-  const two = mods.turbo >= 1 || mods.exhaust >= 1;
+  const two = !isEV && (mods.turbo >= 1 || mods.exhaust >= 1);
   const exhMat = mods.exhaust >= 2 ? mats[mats.push(new THREE.MeshStandardMaterial({ color: 0x6c7cff, metalness: 1, roughness: 0.18, envMapIntensity: 1.8 })) - 1] : chrome;
   const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8f2a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const flameCore = new THREE.MeshBasicMaterial({ color: 0x8fd0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const flames = [];
-  for (const x of (two ? tips : [tips[0]])) {
+  for (const x of (isEV ? [] : (two ? tips : [tips[0]]))) {
     const tip = add(new THREE.CylinderGeometry(0.065, 0.075, 0.2, 12), exhMat, x, 0.265, -hl + 0.02, Math.PI / 2);
     tip.scale.set(mods.exhaust >= 1 ? 1.15 : 1, 1, mods.exhaust >= 1 ? 1.15 : 1);
     const fg = new THREE.Group(); fg.position.set(x, 0.265, -hl - 0.07); fg.visible = false;
@@ -195,6 +239,11 @@ export function buildCar(carDef, mods) {
     const fc = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.42, 8), flameCore); fc.rotation.x = -Math.PI / 2; fc.position.z = -0.2; fg.add(fc);
     fg.userData.size = 0.8 + (mods.turbo | 0) * 0.18 + (mods.exhaust | 0) * 0.12;
     g.add(fg); flames.push(fg);
+  }
+
+  if (carDef.style === 'suv') {
+    for (const sx of [-1, 1]) add(box(0.04, 0.04, 2.3), dark, sx * (BW * 0.3), s.roof + 0.07, -hl * 0.28);
+    for (const dz of [-1.2, -0.2, 0.8]) add(box(BW * 0.66, 0.035, 0.04), dark, 0, s.roof + 0.06, dz - hl * 0.28);
   }
 
   // neon underglow

@@ -254,6 +254,7 @@ export class AudioEngine {
     this._nextTime = 0;
     this._track = null;
     this._errLogged = false;
+    this.engType = 'v8';
   }
 
   init() {
@@ -520,20 +521,36 @@ export class AudioEngine {
   // ---------------------------------------------------------------- SFX bus
   _buildSfx() {
     const c = this.ctx;
-    // engine: saw + square sub + lowpass
+    // engine: layered firing-order harmonics through a soft clipper, plus exhaust noise and a turbo/EV layer
     const eGain = c.createGain(); eGain.gain.value = 0; eGain.connect(this.sfxBus);
-    const eFilt = c.createBiquadFilter(); eFilt.type = 'lowpass'; eFilt.frequency.value = 600; eFilt.Q.value = 3;
+    const eFilt = c.createBiquadFilter(); eFilt.type = 'lowpass'; eFilt.frequency.value = 600; eFilt.Q.value = 2.2;
     eFilt.connect(eGain);
-    const mk = (type, ratio, gain) => {
-      const o = c.createOscillator(); o.type = type; const g = c.createGain(); g.gain.value = gain;
-      o.connect(g); g.connect(eFilt); o.start();
-      return { o, ratio: ratio };
+    const shaper = c.createWaveShaper(); { const n = 1024, curve = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(x * 1.8); } shaper.curve = curve; shaper.oversample = '2x'; }
+    shaper.connect(eFilt);
+    const mk = (type, ratio, gain, detune = 0) => {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = 400 * ratio; if (detune) o.detune.value = detune;
+      const g = c.createGain(); g.gain.value = gain;
+      o.connect(g); g.connect(shaper); o.start();
+      return { o, ratio, g, gain, type };
     };
-    this.eng = {
-      gain: eGain, filt: eFilt,
-      oscs: [mk('sawtooth', 1, 0.5), mk('square', 0.5, 0.32), mk('sawtooth', 1.5, 0.14)],
-      base: 60,
-    };
+    const oscs = [mk('sawtooth', 1, 0.5), mk('square', 0.5, 0.3), mk('sawtooth', 1.5, 0.16), mk('sawtooth', 2, 0.14, 7), mk('sawtooth', 3, 0.07, -9), mk('triangle', 0.25, 0.3)];
+    // exhaust / induction noise layer
+    const exh = c.createBufferSource(); exh.buffer = this.noiseBuf; exh.loop = true; exh.playbackRate.value = 0.7;
+    const exhF = c.createBiquadFilter(); exhF.type = 'bandpass'; exhF.frequency.value = 170; exhF.Q.value = 0.7;
+    const exhG = c.createGain(); exhG.gain.value = 0.0; exh.connect(exhF); exhF.connect(exhG); exhG.connect(eFilt); exh.start();
+    // turbo spool whistle layer
+    const turb = c.createOscillator(); turb.type = 'sine'; turb.frequency.value = 2400;
+    const turbG = c.createGain(); turbG.gain.value = 0; turb.connect(turbG); turbG.connect(eGain); turb.start();
+    // EV drive-unit whine: two high sine partials + gear mesh
+    const ev1 = c.createOscillator(); ev1.type = 'sine'; ev1.frequency.value = 400;
+    const ev2 = c.createOscillator(); ev2.type = 'triangle'; ev2.frequency.value = 800;
+    const ev3 = c.createOscillator(); ev3.type = 'sawtooth'; ev3.frequency.value = 1500;
+    const evF = c.createBiquadFilter(); evF.type = 'bandpass'; evF.frequency.value = 1400; evF.Q.value = 1.1;
+    const evG = c.createGain(); evG.gain.value = 0;
+    const ev1g = c.createGain(); ev1g.gain.value = 0.55; const ev2g = c.createGain(); ev2g.gain.value = 0.28; const ev3g = c.createGain(); ev3g.gain.value = 0.16;
+    ev1.connect(ev1g); ev2.connect(ev2g); ev3.connect(ev3g); ev1g.connect(evF); ev2g.connect(evF); ev3g.connect(evF); evF.connect(evG); evG.connect(eGain);
+    ev1.start(); ev2.start(); ev3.start();
+    this.eng = { gain: eGain, filt: eFilt, oscs, exh, exhF, exhG, turb, turbG, ev: { o1: ev1, o2: ev2, o3: ev3, f: evF, g: evG }, base: 60, type: 'v8' };
     // tire screech: noise -> bandpass
     const sc = c.createBufferSource(); sc.buffer = this.noiseBuf; sc.loop = true;
     const scf = c.createBiquadFilter(); scf.type = 'bandpass'; scf.frequency.value = 1750; scf.Q.value = 4.5;
@@ -548,15 +565,53 @@ export class AudioEngine {
     this.boostWind = { gain: bog, filt: bof };
   }
 
+  // Engine character per powertrain. Firing frequency, harmonic mix and filter get their own values.
+  setEngineType(type) {
+    this.engType = type || 'v8';
+    if (!this.ready || !this.eng) return;
+    const e = this.eng; e.type = this.engType;
+    const isEV = e.type === 'ev';
+    const cfg = {
+      i4t: { base: 78, range: 210, gains: [0.5, 0.22, 0.22, 0.2, 0.12, 0.2], exh: 0.05, turb: 0.5 },
+      i6t: { base: 64, range: 185, gains: [0.55, 0.26, 0.16, 0.16, 0.1, 0.24], exh: 0.06, turb: 0.8 },
+      v8: { base: 48, range: 150, gains: [0.6, 0.34, 0.12, 0.16, 0.08, 0.34], exh: 0.1, turb: 0.0 },
+      v8t: { base: 52, range: 175, gains: [0.52, 0.3, 0.2, 0.18, 0.14, 0.26], exh: 0.09, turb: 0.6 },
+      v12: { base: 42, range: 138, gains: [0.62, 0.24, 0.26, 0.22, 0.2, 0.22], exh: 0.07, turb: 0.0 },
+      ev: { base: 160, range: 0, gains: [0, 0, 0, 0, 0, 0], exh: 0, turb: 0 },
+    }[e.type] || { base: 50, range: 160, gains: [0.6, 0.3, 0.14, 0.16, 0.1, 0.3], exh: 0.08, turb: 0 };
+    e.cfg = cfg; e.base = cfg.base;
+    for (let i = 0; i < e.oscs.length; i++) e.oscs[i].g.gain.setTargetAtTime(cfg.gains[i] || 0, this.ctx.currentTime, 0.05);
+    e.exhG.gain.setTargetAtTime(cfg.exh, this.ctx.currentTime, 0.05);
+    e.ev.g.gain.setTargetAtTime(isEV ? 0.34 : 0, this.ctx.currentTime, 0.08);
+    e.turbG.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+  }
   updateEngine(rpm, throttle, boosting, active) {
     if (!this.ready) return;
-    const t = this.ctx.currentTime;
-    const f = 46 + rpm * 165;
-    const e = this.eng;
-    for (const o of e.oscs) o.o.frequency.setTargetAtTime(f * o.ratio, t, 0.035);
-    e.filt.frequency.setTargetAtTime(320 + rpm * 1500 + throttle * 700 + (boosting ? 700 : 0), t, 0.05);
-    const target = active ? (0.045 + throttle * 0.075 + rpm * 0.055 + (boosting ? 0.05 : 0)) * (this.sfxOn ? 1 : 0) : 0;
-    e.gain.gain.setTargetAtTime(target, t, 0.06);
+    const t = this.ctx.currentTime, e = this.eng;
+    const cfg = e.cfg || { base: 52, range: 160, gains: [0.6, 0.3, 0.14, 0.16, 0.1, 0.3], exh: 0.08, turb: 0 };
+    const isEV = e.type === 'ev';
+    if (isEV) {
+      // electric drive whine: rises with rpm, a second upper partial and faint gear mesh
+      const wh = 170 + Math.pow(rpm, 1.35) * 2350 + throttle * 120;
+      e.ev.o1.frequency.setTargetAtTime(wh, t, 0.04);
+      e.ev.o2.frequency.setTargetAtTime(wh * 2.02, t, 0.04);
+      e.ev.o3.frequency.setTargetAtTime(wh * 3.35, t, 0.04);
+      e.ev.f.frequency.setTargetAtTime(700 + rpm * 3200 + throttle * 500, t, 0.05);
+      const tv = active ? (0.028 + throttle * 0.05 + rpm * 0.05 + (boosting ? 0.04 : 0)) * (this.sfxOn ? 1 : 0) : 0;
+      e.ev.g.gain.setTargetAtTime(tv, t, 0.06);
+      e.gain.gain.setTargetAtTime(0, t, 0.06);
+      return;
+    }
+    const f = cfg.base + Math.pow(rpm, 1.12) * cfg.range + throttle * 8;
+    for (const o of e.oscs) o.o.frequency.setTargetAtTime(f * o.ratio, t, 0.03);
+    e.filt.frequency.setTargetAtTime(260 + rpm * 1900 + throttle * 900 + (boosting ? 900 : 0), t, 0.045);
+    e.exhF.frequency.setTargetAtTime(120 + rpm * 260 + throttle * 90, t, 0.05);
+    // turbo whistle follows rpm and boost
+    const turbOn = cfg.turb * (boosting ? 1 : 0.25 * throttle);
+    e.turbG.gain.setTargetAtTime(turbOn * 0.035 * (0.4 + rpm) * (this.sfxOn ? 1 : 0), t, 0.06);
+    e.turb.frequency.setTargetAtTime(1800 + rpm * 3600 + (boosting ? 900 : 0), t, 0.06);
+    const target = active ? (0.05 + throttle * 0.085 + rpm * 0.06 + (boosting ? 0.055 : 0)) * (this.sfxOn ? 1 : 0) : 0;
+    e.gain.gain.setTargetAtTime(target, t, 0.05);
   }
   setScreech(level) {
     if (!this.ready) return;

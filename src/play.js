@@ -183,6 +183,8 @@ export function startRaceNow(kind, def) {
   gates.next.visible = !!(cps[0] && !cps[0].finish);
   if (gates.next.visible) placeGate(gates.next, cps[0]);
   race = { kind, def, route, routeDef, cps, nextCp: 0, playerS: 0, rivals, traffic, elapsed: 0, countdown: 3.6, state: 'countdown', timer: def.startTime || 0, timerMax: def.startTime || 0, gates, pos: 1, finishPlace: 0, music: routeDef.music, cpFlash: 0, goShow: 0, lastCpBonus: 0 };
+  // snap the player car onto the grid right now: no blank frame, no missing car on race start
+  if (player.vis) { player.vis.group.visible = true; syncCar(player.vis, player.x, player.z, player.yaw, 0, 0, 0, false); }
   cameraSnap();
   setScreen('race'); setMusic(routeDef.music);
   $('hud-event').textContent = def.name;
@@ -196,6 +198,7 @@ export function startFreeRoam() {
   player.stats = D.computeStats(D.CAR_BY_ID[save.carId], save.cars[save.carId].mods);
   const traffic = spawnTraffic(22, player.x, player.z);
   race = { kind: 'free', def: { name: 'FREE ROAM', id: 'free', route: '' }, route: null, cps: [], nextCp: 0, playerS: 0, rivals: [], traffic, elapsed: 0, countdown: 0, state: 'run', timer: 0, timerMax: 0, gates: {}, pos: 1, finishPlace: 0, music: 'rush', cpFlash: 0, goShow: 0 };
+  if (player.vis) { player.vis.group.visible = true; syncCar(player.vis, player.x, player.z, player.yaw, 0, 0, 0, false); }
   cameraSnap();
   setScreen('race'); setMusic('rush');
   $('hud-event').textContent = 'FREE ROAM';

@@ -189,13 +189,17 @@ button, input { font-family: inherit; }
   border: 1px solid rgba(140, 200, 255, 0.24); border-radius: 8px; white-space: nowrap; text-shadow: 0 0 12px rgba(25, 227, 255, 0.5); font-variant-numeric: tabular-nums; }
 #hud-time.low { color: #ff6b7d; border-color: rgba(255, 80, 100, 0.6); text-shadow: 0 0 14px rgba(255, 60, 80, 0.8); animation: pulse 0.5s infinite alternate; }
 #hud-tr { position: absolute; right: clamp(10px, 2vw, 24px); top: clamp(10px, 2vw, 20px); display: flex; align-items: flex-start; gap: 10px; }
-#mm-wrap { width: clamp(104px, 13vw, 168px); aspect-ratio: 1; border-radius: 12px; overflow: hidden; border: 1px solid rgba(110, 220, 255, 0.4);
+#mm-wrap { width: clamp(104px, 13vw, 168px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 3px solid rgba(25, 227, 255, 0.72); box-shadow: 0 0 22px rgba(25, 227, 255, 0.4), inset 0 0 18px rgba(0, 0, 0, 0.65); background: #07101c;
   box-shadow: 0 0 22px rgba(0, 0, 0, 0.6), inset 0 0 22px rgba(0, 0, 0, 0.5); background: #0b1220; }
-#minimap { width: 100%; height: 100%; display: block; }
+#minimap { width: 100%; height: 100%; display: block; border-radius: 50%; }
 #btn-pause { width: 42px; height: 42px; cursor: pointer; font: 900 13px var(--display); color: var(--cyan); background: rgba(6, 10, 20, 0.7);
   border: 1px solid rgba(25, 227, 255, 0.4); border-radius: 10px; letter-spacing: 1px; }
 #btn-pause:hover { background: rgba(25, 227, 255, 0.2); }
-#hud-br { position: absolute; right: clamp(10px, 2vw, 28px); bottom: clamp(12px, 2.4vw, 28px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#hud-br { position: absolute; right: clamp(10px, 2vw, 28px); bottom: clamp(12px, 2.4vw, 28px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; width: clamp(232px, 24vw, 330px); }
+#tacho { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.6)); }
+#hud-br #speedo { display: none; }
+#hud-br #style { position: absolute; top: 4px; right: 4px; z-index: 2; margin: 0; }
+#hud-br #nitro { margin-right: 4px; }
 #speedo { display: flex; align-items: baseline; gap: 8px; font-style: italic; text-shadow: 0 0 22px rgba(25, 227, 255, 0.55), 0 3px 0 rgba(0, 0, 0, 0.55); }
 #speed-val { font-size: clamp(52px, 8.4vw, 104px); font-weight: 900; line-height: 0.85; letter-spacing: -2px; color: #fff; font-variant-numeric: tabular-nums; min-width: 1.6em; text-align: right; }
 #speedo .unit { font: 800 clamp(10px, 1.2vw, 14px) var(--display); letter-spacing: 2px; color: #9fd8ff; }
@@ -293,3 +297,14 @@ button, input { font-family: inherit; }
 .card-streets { margin: 6px 0 0; font: 700 11px/1.5 "Arial Black", Impact, sans-serif; letter-spacing: 1.2px; color: #9fd8ff; text-transform: uppercase; }
 .card-tip { margin: 8px 0 0; font: 600 12px/1.4 system-ui, sans-serif; color: #ffe08a; }
 .card-tip::before { content: "SETUP TIP  "; font-weight: 800; letter-spacing: 1.5px; color: #ffb347; }
+
+/* daylight mode: calm the night-only screen FX */
+body.day #speedlines { opacity: 0 !important; }
+body.day #vig { opacity: 0.25; }
+body.day #hud-arrow { background: linear-gradient(180deg, rgba(8, 22, 40, 0.82), rgba(4, 10, 22, 0.76)); }
+body.day .menu-credit { color: rgba(230, 240, 255, 0.75); }
+body.day #style-val { text-shadow: 0 0 10px rgba(0, 0, 0, 0.7), 0 2px 0 rgba(0, 0, 0, 0.6); }
+@media (max-width: 820px) {
+  #hud-br { width: clamp(150px, 42vw, 200px); bottom: 86px; }
+  #hud-br #style { display: none; }
+}

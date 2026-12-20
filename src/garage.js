@@ -5,6 +5,15 @@ import { $, save, audio, money, clamp, toast, showroom, setScreen, syncMusicForS
 
 let garageCarId = null;
 let showroomCar = null;
+// Build a fresh save entry for a newly bought car (same shape as the starter car in main.js).
+function freshCarEntry(carId) {
+  const car = D.CAR_BY_ID[carId];
+  const freePaints = D.PAINTS.filter((p) => p.cost === 0).map((p) => p.id);
+  const defPaint = D.PAINTS.find((p) => p.hex.toLowerCase() === car.defaultPaint.toLowerCase());
+  const m = D.defaultMods(car.defaultPaint);
+  if (defPaint && !freePaints.includes(defPaint.id)) freePaints.push(defPaint.id);
+  return { owned: true, mods: m, paints: freePaints, neons: [], max: { engine: 0, turbo: 0, nitrous: 0, exhaust: 0, rims: 0, spoiler: 0, kit: 0, tint: 1, finish: 0 } };
+}
 function garageMods(id) {
   const e = save.cars[id];
   if (e && e.owned) return e.mods;
@@ -29,11 +38,8 @@ function openGarage() {
 function statRow(label, value, pct, extra = '') {
   return `<div class="stat"><div class="stat-top"><span>${label}</span><b>${value}${extra}</b></div><div class="stat-bar"><i style="width:${clamp(pct, 0, 1) * 100}%"></i></div></div>`;
 }
-function optionLocked(carDef, entry, catKey, opt) {
-  if (opt.req && save.respect < opt.req) return `NEEDS ${opt.req} RESPECT`;
-  if (opt.needs) for (const k in opt.needs) if ((entry.max[k] || 0) < opt.needs[k]) return `NEEDS ${D.MOD_BY_KEY[k].label.toUpperCase()} ${opt.needs[k]}`;
-  return null;
-}
+// Every part is available for cash: the dealer sells any stage as soon as you can pay for it.
+function optionLocked() { return null; }
 function renderGarage() {
   $('garage-cash').textContent = money(save.cash);
   const carDef = D.CAR_BY_ID[garageCarId];
@@ -123,6 +129,7 @@ function renderGarage() {
     save.cars[garageCarId] = freshCarEntry(garageCarId);
     save.carId = garageCarId;
     writeSave(); audio.cash(); updateMenuTexts(); refreshShowroom(); renderGarage();
+    toast(`${carDef.name} BOUGHT - IT IS IN YOUR SLOT`);
   });
   if (owned) {
     right.querySelectorAll('[data-paint]').forEach((b) => b.addEventListener('click', () => buyPaint(b.dataset.paint)));

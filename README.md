@@ -65,6 +65,50 @@ The rival ladder and Checkpoint Rush (Twin Peaks time attack) also run on the ne
 
 **Still in the game**: six cars with paints, finishes, engine, turbo, nitrous, exhaust, rims, spoiler, kit, tint and neon mods, five rivals on a ladder, 14 street races, Checkpoint Rush, free roam, music, live engine audio, touch controls for phones, saves in `localStorage` (skipped safely if the browser blocks it), drift combo scoring, near-miss bonuses, mid-race upgrade cards, style cash and speed boosts.
 
+## Round three: fixes, real cars, daylight and sharper HUD
+
+### Bugs fixed
+
+- **Buying and upgrading a car**: the buy button called a helper (`freshCarEntry`) that did not exist, so the click failed before saving (cash was already being spent in some paths). The helper now exists, purchases save and show a toast, and every upgrade, finish, paint and neon can be bought for every car. Verified end to end in a headless Chromium run from `file://`: earn/grant cash, open garage, buy TOYOTA GR SUPRA ($14,500), buy engine 3, turbo 2, exhaust 2, spoiler 3, kit 2, rims 3, nitrous 3, tint 3, finish 3, paint and neon, check the price of each, confirm the stats change in drive, reload and confirm the save. All steps passed.
+- **Race start glitch**: a stale `paused` flag could survive leaving a screen, so the next race started frozen with no visible car. Entering any screen now clears the pause, and race/free-roam start forces the player car visible and syncs it to the start line before the camera snaps. Verified: after quitting a race, the next race starts visible, unpaused and driving.
+- **Routes through buildings**: the Ferry Building collider was a 60 m circle that covered the Embarcadero roadway; it is now a row of tight circles along the building. All 14 routes were sampled every 1.5 m against the live world colliders: 0 building hits, 0 wall hits, 0 water hits. (The Golden Gate approach has one 1.5 m sample at terrain height 0.65 m on the toll plaza edge, which is land, not water.)
+
+### Real cars
+
+| Class | Car | Engine |
+| --- | --- | --- |
+| Hatch | HONDA CIVIC TYPE R | 2.0 turbo I4 |
+| JDM Coupe | TOYOTA GR SUPRA | 3.0 turbo I6 |
+| Fastback | FORD MUSTANG GT | 5.0 V8 |
+| Sport Sedan | BMW M3 COMPETITION | 3.0 turbo I6 |
+| SUV / Truck | RIVIAN R1T (EV, $54,000) | quad-motor EV |
+| Muscle | ASTON MARTIN DBS | 5.2 V12 |
+| EV Sedan | TESLA MODEL S PLAID ($62,000) | tri-motor EV |
+| Supercar | LAMBORGHINI AVENTADOR SVJ | 6.5 V12 |
+| Supercar | FERRARI F8 TRIBUTO ($112,000) | 3.9 turbo V8 |
+
+Older car ids are kept so rivals, saves and routes still resolve. Bodies got door seams, handles, mirrors, side skirts, grilles or EV light bars, plates, badges, diffusers, shark fins, roof racks on the SUV and no exhausts or flames on EVs. The full NFS-style sculpted body rebuild was **not** done (see "Not done yet").
+
+### Engine audio
+
+Layered synth per engine type (I4 turbo, I6 turbo, V8, turbo V8, V12, EV): six detuned oscillators through a soft-clipping waveshaper, exhaust noise band, turbo whistle, overrun crackle, and for Tesla and Rivian a three-oscillator electric whine with band-pass sweep. Still **synthesised, not recorded** (see "Not done yet").
+
+### Daylight
+
+`NIGHT` / `DAYLIGHT` button in the main menu (also saved in the save file). Day mode swaps in a generated blue-sky environment with the sun, clouds and horizon haze, a directional sun with real shadows, lower hemisphere fill, brighter water and terrain, and turns off lamp pools, lamp heads and building window emissive. Night neon stays the default.
+
+### Districts, landmarks and streets
+
+- Nine districts (Financial District, Transbay, Chinatown, North Beach, SoMa, Mission, Castro/Haight, Marina/Pacific Heights, Sunset/Richmond) pick different building materials, colours and height bands.
+- New landmarks: Chase Center, Oracle Park, Sutro Tower, Dolores Park, Ghirardelli Square, Lombard Street's crooked block, Treasure Island, Ocean Beach sand and surf strips, and a moving Powell Street cable car. Existing landmarks (Golden Gate Bridge, Bay Bridge, Transamerica, Salesforce Tower, Coit Tower, Ferry Building, Dragon Gate, Painted Ladies, City Hall, Palace of Fine Arts) remain.
+- 18 canvas shop signs with real SF names (City Lights, Swan Oyster Depot, Tartine, Mitchell's Ice Cream, Tadich Grill, Tommy's Joynt, Mama's, Bob's Donuts and more) on the streets.
+
+### HUD
+
+- Round NFS-style dial (canvas): rpm sweep 0-9 with redline, needle, speed, gear and a glowing cyan N2O ring that drains with nitrous charge.
+- Circular minimap with a glowing ring, route line, next gate, rivals, traffic and the player arrow.
+- Floating 3D turn arrow, top wide arrow, brake bloom and exhaust flames kept.
+
 ## Controls
 
 | Key | Action |
@@ -87,7 +131,8 @@ All captured from `index.html` opened from disk (`file://`) by `scripts/make-sho
 | --- | --- |
 | ![Embarcadero Run](screenshots/embarcadero.jpg) | ![Embarcadero boost](screenshots/embarcadero-boost.jpg) |
 | ![14 SF races grouped by area](screenshots/events.jpg) | ![Grant Avenue, Chinatown, free roam](screenshots/freeroam.jpg) |
-| ![Twin Peaks Hillclimb](screenshots/twinpeaks.jpg) | ![Mission District Dash](screenshots/mission.jpg) |
+| ![Twin Peaks Hillclimb](screenshots/twinpeaks.jpg) | ![Mission District Dash in daylight](screenshots/mission-day.jpg) |
+| ![Golden Gate Bridge](screenshots/goldengate.jpg) | ![Menu in daylight](screenshots/menu-day.jpg) |
 | ![Menu: Dragon Gate, Grant Avenue](screenshots/menu.jpg) | ![Garage](screenshots/garage.jpg) |
 | ![Upgrade pick](screenshots/upgrade.jpg) | ![Results](screenshots/results.jpg) |
 | ![Checkpoint Rush](screenshots/checkpoint.jpg) | ![Mobile race](screenshots/mobile-race.jpg) |
@@ -116,6 +161,7 @@ All captured from `index.html` opened from disk (`file://`) by `scripts/make-sho
 - **Cars**: the bodies are still the round-one extruded-profile shapes (curved profiles, arches, rims, glass, lights, spoilers). The planned closed-spline-swept bodies with separate fenders, beveled edges, door seams and lens housings are not built yet; six silhouettes exist instead of three new ones.
 - **City detail**: bay windows, fire escapes, cornices, awnings, garage doors, stoops, rooftop water tanks, chimneys, hanging wires, cable car tracks and overhead wires, bus stops and pedestrians that walk (the crowd is static) are not modelled yet.
 - **Puddles and stretched neon reflections** are approximated by the wet low-roughness asphalt with the environment map, not by a dedicated puddle pass.
+- **Round three gaps**: Oakland and Berkeley across the Bay Bridge are **not** built (the world stops at Treasure Island / Yerba Buena Island); car bodies are improved but still built from extruded profiles, not sculpted NFS-style meshes; engine audio is synthesised, not recorded samples (no ffmpeg/sox in the build environment to trim and encode the CC0 files from archive.org); frame rate was only measured under software rendering (SwiftShader), not on a real GPU.
 - **Landmarks** are simplified landmark-coloured geometry, not detailed models. The cable car from round one is not placed on the new world.
 - The Embarcadero Run starts at Mission Bay, passes the Ferry Building and ends at Fisherman's Wharf (the example in the brief said Ferry Building to Bay Bridge; the baked route is the longer waterfront straight).
 - The repo is still compact: `game.js` is about 0.7 MB (including the embedded textures), `src/sfdata.js` 0.32 MB, `vendor/three-bundle.js` 0.7 MB; screenshots are JPEG.

@@ -9,40 +9,58 @@ export const START_CASH = 6500;
 // ---------------------------------------------------------------- Cars
 export const CARS = [
   {
-    id: 'kite', name: 'KITE HATCH', klass: 'Starter Tuner', style: 'hatch', price: 0,
-    blurb: 'Light, eager, cheap to feed. Every legend starts somewhere.',
+    id: 'kite', name: 'HONDA CIVIC TYPE R', short: 'CIVIC TYPE R', klass: 'Hot Hatch · 2.0 Turbo I4', style: 'hatch', eng: 'i4t', price: 0,
+    blurb: 'Championship White, a big wing and a chassis that loves a tight corner. Every legend starts somewhere.',
     stats: { top: 205, accel: 9.2, handling: 7.7 },
     defaultPaint: '#e8ecf2',
   },
   {
-    id: 'kaze', name: 'KAZE GT', klass: 'JDM Coupe', style: 'coupe', price: 14500,
-    blurb: 'Turbo coupe with a cult following in the Sunset.',
+    id: 'kaze', name: 'TOYOTA GR SUPRA', short: 'GR SUPRA', klass: 'JDM Coupe · 3.0 Turbo I6', style: 'coupe', eng: 'i6t', price: 14500,
+    blurb: 'Straight-six turbo coupe with a cult following in the Sunset.',
     stats: { top: 240, accel: 10.8, handling: 8.5 },
     defaultPaint: '#1550e8',
   },
   {
-    id: 'bayline', name: 'BAYLINE 240', klass: 'West Coast Fastback', style: 'fastback', price: 26000,
-    blurb: 'Long hood, rear drive, and a soundtrack of its own.',
+    id: 'bayline', name: 'FORD MUSTANG GT', short: 'MUSTANG GT', klass: 'Fastback · 5.0 V8', style: 'fastback', eng: 'v8', price: 26000,
+    blurb: 'Long hood, rear drive, and a Coyote V8 soundtrack of its own.',
     stats: { top: 262, accel: 11.8, handling: 8.7 },
     defaultPaint: '#ffb400',
   },
   {
-    id: 'aurelia', name: 'AURELIA RS', klass: 'Euro AWD', style: 'sedan', price: 39000,
-    blurb: 'All-wheel grip and a quiet, brutal launch.',
+    id: 'aurelia', name: 'BMW M3 COMPETITION', short: 'M3 COMPETITION', klass: 'Sport Sedan · 3.0 Twin-Turbo I6', style: 'sedan', eng: 'i6t', price: 39000,
+    blurb: 'Brooklyn Grey, carbon roof, all-wheel grip and a brutal launch.',
     stats: { top: 286, accel: 12.8, handling: 9.7 },
     defaultPaint: '#7c8794',
   },
   {
-    id: 'vortex', name: 'VORTEX V8', klass: 'Muscle', style: 'muscle', price: 56000,
-    blurb: 'Eight cylinders. Zero apologies. Burnouts included.',
+    id: 'rivian', name: 'RIVIAN R1T', short: 'R1T', klass: 'Electric Pickup · Quad Motor', style: 'suv', eng: 'ev', price: 54000,
+    blurb: 'Four electric motors, instant torque and room for the whole crew. Silent until it is gone.',
+    stats: { top: 205, accel: 14.6, handling: 8.0 },
+    defaultPaint: '#3d5a45',
+  },
+  {
+    id: 'vortex', name: 'ASTON MARTIN DBS', short: 'ASTON DBS', klass: 'Grand Tourer · 5.2 V12', style: 'muscle', eng: 'v12', price: 56000,
+    blurb: 'Twelve cylinders under a long British bonnet. Zero apologies. Burnouts included.',
     stats: { top: 308, accel: 14.0, handling: 8.9 },
     defaultPaint: '#d3121f',
   },
   {
-    id: 'phantom', name: 'PHANTOM X', klass: 'Hyper', style: 'super', price: 98000,
-    blurb: 'The top of the food chain. Twin turbo, wide, mean.',
+    id: 'tesla', name: 'TESLA MODEL S PLAID', short: 'MODEL S PLAID', klass: 'Electric Sedan · Tri Motor', style: 'sedan', eng: 'ev', price: 62000,
+    blurb: 'Three motors, over 1,000 horsepower and a whine that builds like a jet. Quiet, then violent.',
+    stats: { top: 322, accel: 16.4, handling: 9.3 },
+    defaultPaint: '#0b0d12',
+  },
+  {
+    id: 'phantom', name: 'LAMBORGHINI AVENTADOR SVJ', short: 'AVENTADOR SVJ', klass: 'Supercar · 6.5 V12', style: 'super', eng: 'v12', price: 98000,
+    blurb: 'The top of the food chain. Naturally aspirated V12, scissor doors, mean.',
     stats: { top: 350, accel: 16.0, handling: 10.7 },
     defaultPaint: '#0b0d12',
+  },
+  {
+    id: 'ferrari', name: 'FERRARI F8 TRIBUTO', short: 'F8 TRIBUTO', klass: 'Supercar · 3.9 Twin-Turbo V8', style: 'super', eng: 'v8t', price: 112000,
+    blurb: 'Rosso Corsa, twin turbos and a flat-plane wail up to 8,000 rpm.',
+    stats: { top: 340, accel: 16.8, handling: 11.0 },
+    defaultPaint: '#d3121f',
   },
 ];
 export const CAR_BY_ID = Object.fromEntries(CARS.map((c) => [c.id, c]));
@@ -244,7 +262,7 @@ export const SPRINTS = [
   {
     id: 'spr_lombard', name: 'Lombard Loop', area: 'Hills & North', route: 'lombard',
     desc: 'Russian Hill, the crooked block on Lombard Street and Hyde Street.',
-    tip: 'Very tight hairpins: grip, handling and a short car such as the Kite Hatch.', prize: 5000, respect: 170,
+    tip: 'Very tight hairpins: grip, handling and a short car such as the Honda Civic Type R.', prize: 5000, respect: 170,
     ai: [{ name: 'Loop', car: 'kaze', f: 0.85, paint: '#ff7a1f' }, { name: 'Piper', car: 'aurelia', f: 0.9, paint: '#ffd23c' }],
   },
   {
@@ -307,31 +325,31 @@ export const CHECKPOINTS = [
 
 export const RIVALS = [
   {
-    id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'KAZE GT',
+    id: 'dante', name: 'Dante Cruz', crew: 'Fog City Kings', car: 'kaze', carName: 'TOYOTA GR SUPRA',
     f: 0.85, route: 'haight', prize: 3200, respect: 160, paint: '#ff5a1f',
     quote: "Fog's thick tonight. Try to keep up.",
     look: { paint: '#ff5a1f', finish: 1, rims: 1, spoiler: 2, kit: 1, neon: 'amber', tint: 2, exhaust: 1 },
   },
   {
-    id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'AURELIA RS',
+    id: 'mika', name: 'Mika Sol', crew: 'Marina Mirage', car: 'aurelia', carName: 'BMW M3 COMPETITION',
     f: 0.89, route: 'marina', prize: 5200, respect: 230, paint: '#20e3ff',
     quote: 'Marina curves are mine. Watch the Palace rotunda.',
     look: { paint: '#3ea6ff', finish: 1, rims: 2, spoiler: 1, kit: 1, neon: 'cyan', tint: 2, exhaust: 2 },
   },
   {
-    id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'VORTEX V8',
+    id: 'jax', name: 'Jax Reyes', crew: 'Mission Mischief', car: 'vortex', carName: 'ASTON MARTIN DBS',
     f: 0.93, route: 'mission', prize: 8500, respect: 340, paint: '#b312ff',
     quote: '24th to 16th on Mission. Eight cylinders, no manners.',
     look: { paint: '#7b2cff', finish: 0, rims: 2, spoiler: 3, kit: 2, neon: 'magenta', tint: 3, exhaust: 2 },
   },
   {
-    id: 'nadia', name: 'Nadia Volkov', crew: 'Bayline Syndicate', car: 'phantom', carName: 'PHANTOM X',
+    id: 'nadia', name: 'Nadia Volkov', crew: 'Bayline Syndicate', car: 'phantom', carName: 'LAMBORGHINI AVENTADOR SVJ',
     f: 0.97, route: 'northbeach', prize: 14000, respect: 500, paint: '#ffe600',
     quote: 'North Beach after midnight belongs to me.',
     look: { paint: '#b6ff1a', finish: 1, rims: 3, spoiler: 3, kit: 2, neon: 'lime', tint: 3, exhaust: 2 },
   },
   {
-    id: 'kingpin', name: 'KINGPIN', crew: 'The Underground', car: 'phantom', carName: 'PHANTOM X',
+    id: 'kingpin', name: 'KINGPIN', crew: 'The Underground', car: 'phantom', carName: 'LAMBORGHINI AVENTADOR SVJ',
     f: 1.01, route: 'baybridge', prize: 25000, respect: 750, paint: '#ff1f4b',
     quote: 'You want the crown? Come take it off my bumper on the Bay Bridge.',
     look: { paint: '#d3121f', finish: 3, rims: 3, spoiler: 3, kit: 2, neon: 'red', tint: 3, exhaust: 2 },
