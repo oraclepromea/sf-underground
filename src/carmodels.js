@@ -12,11 +12,29 @@ loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();   // key -> { scene } | 'loading' | 'failed'
 const waiters = new Map(); // key -> [callback]
 
-// Model spec (key, file, wheels, materials) for a garage car id, or null when the car is procedural only.
+// Show a visible error when a real car model cannot be loaded. Never hide this behind a boxy fallback.
+export function reportModelError(key, file, err) {
+  const msg = 'CAR MODEL FAILED TO LOAD: ' + file + (key ? ' (' + key + ')' : '');
+  console.error('[carmodels] ' + msg, err || '');
+  if (typeof window !== 'undefined') {
+    window.__sfuModelErrors = window.__sfuModelErrors || [];
+    window.__sfuModelErrors.push({ key, file, error: String(err || 'unknown error') });
+  }
+  if (typeof document !== 'undefined') {
+    let el = document.getElementById('car-model-error');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'car-model-error';
+      el.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:99999;background:#6b0f16;color:#fff;padding:10px 16px;border:1px solid #ff5a66;border-radius:6px;font:600 13px/1.3 system-ui,sans-serif;max-width:90vw;text-align:center';
+      document.body.appendChild(el);
+    }
+    el.style.display = 'block';
+    el.textContent = msg + ' — ' + String(err && err.message ? err.message : err || 'unknown error');
+  }
+}
+
+// Model spec (key, file, wheels, materials) for a garage car id, or null when the car has no GLB entry.
 export function modelSpec(carId) {
-  // dataAvailable is set by tools/build-data.mjs once public/models/cars/data/<key>.js exist.
-  // Without those embedded GLBs the game uses the procedural cars and never requests missing scripts.
-  if (!MANIFEST.dataAvailable) return null;
   const key = MANIFEST.cars[carId];
   if (!key || !MANIFEST.models[key]) return null;
   return { key, ...MANIFEST.models[key] };
@@ -58,13 +76,15 @@ export function getModel(key, onReady) {
         waiters.delete(key);
         for (const cb of list) { try { cb(gltf.scene); } catch (e) { /* keep the game running if one car fails */ } }
       })
-      .catch(() => { cache.set(key, 'failed'); waiters.delete(key); });
+      .catch((err) => {
+        cache.set(key, 'failed'); waiters.delete(key);
+        reportModelError(key, 'public/models/cars/data/' + key + '.js (' + (MANIFEST.models[key] && MANIFEST.models[key].file || key + '.glb') + ')', err);
+      });
   }
   return null;
 }
 
 // Start loading every model in the background (called after the first car is built).
 export function preloadModels() {
-  if (!MANIFEST.dataAvailable) return;
   for (const key of Object.keys(MANIFEST.models)) getModel(key, null);
 }
