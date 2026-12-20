@@ -27,16 +27,5 @@ jobs:
           git config user.email "oraclepromea@gmail.com"
           rm -f .mechanics.patch .mechanics.patch.b64 .github/workflows/mechanics-fix.yml
           git add -A
-          git commit -m "$(cat <<'EOF'
-Fix camera pan, nitro cutoff and exhaust tip count
-
-Add a real camera pan control (hold Q/E or drag the mouse, springs back
-on release) and expose it to the QA gate. Stop nitro boost on the same
-step charge reaches the 6% cutoff. Tag only exhaust tip meshes for the
-exhaust part slot so procedural cars show 2 tips, not 4.
-
-🤖 Generated with Freebuff
-Co-Authored-By: Freebuff <noreply@freebuff.com>
-EOF
-)"
+          git commit -m "Fix camera pan, nitro cutoff and exhaust tip count" -m "Add a real camera pan control (hold Q/E or drag the mouse, springs back on release) and expose it to the QA gate. Stop nitro boost on the same step charge reaches the 6% cutoff. Tag only exhaust tip meshes for the exhaust part slot so procedural cars show 2 tips, not 4." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git push
