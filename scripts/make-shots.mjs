@@ -45,7 +45,7 @@ const browser = await chromium.launch(launch);
   await page.click('#btn-garage');
   await page.waitForTimeout(2500);
   for (const sel of ['[data-key="engine"][data-val="1"]', '[data-key="turbo"][data-val="1"]', '[data-key="spoiler"][data-val="2"]', '[data-paint="cobalt"]', '[data-key="tint"][data-val="2"]', '[data-neon="#00e5ff"]']) {
-    await page.click(sel, { timeout: 20000 }); await page.waitForTimeout(600);
+    await page.click(sel, { timeout: 90000 }); await page.waitForTimeout(600);
   }
   await page.waitForTimeout(2200);
   await jpg('garage');
