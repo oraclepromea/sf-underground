@@ -241,7 +241,7 @@
     for (var i = 0; i < MAG.coverLines.length; i++) lines += '<li>' + esc(MAG.coverLines[i]) + '</li>';
     var photo = lastShot ? '<img src="' + lastShot + '" alt="Your car at the finish of ' + esc(info.def.name) + '">' : '<div class="rc-cover-fallback">' + routeSvg(info.def.route, true) + '</div>';
     var sub = info.kind === 'rival'
-      ? crewName + ' takes down ' + rv.name + ' of ' + rv.crew + ' in ' + info.def.name + '.'
+      ? crewName + ' takes down ' + rv.name + ' of ' + rv.crew + ' on their home streets.'
       : crewName + ' owns ' + info.def.name + '. ' + rv.name + ' and ' + rv.crew + ' left in the fog.';
     cover.setAttribute('style', '--crew:' + c.color);
     cover.innerHTML = '<div class="rc-cover-card" style="--crew:' + c.color + '" role="dialog" aria-modal="true" aria-label="Magazine cover">' +
