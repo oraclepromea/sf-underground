@@ -79,6 +79,26 @@ Status: finished, tested, pushed to `main`. No HUD, car, graphics or story redes
   `screenshots/race.jpg` / `boost.jpg` are old round-2 files until CI `make-shots.mjs` regenerates the main set;
   60 fps could only be measured on software GL (SwiftShader ~1.3 fps at 640×360) — not a real-GPU measurement.
 
-## Phase 2+ — not started
+## Phase 2+ — other phases in progress in parallel chats
 
-To be defined by the next instruction. Do not start it in this phase.
+## Phase 4 — Rendering pipeline — DONE (branch phase-4-rendering)
+
+- [x] Pixel ratio cap 2, sRGB output, ACES tone mapping, mipmaps + anisotropic filtering (max 8) on every
+      world/car texture, no nearest filters.
+- [x] 2048 PCFSoft shadows fitted around the player (tighter sun/moon shadow frustums); daylight also lets the
+      merged city meshes cast sun shadows.
+- [x] Post chain (`src/renderfx.js`): selective HDR bloom (layer 1 only: neon tubes/signs, lamp heads,
+      beacons, tail/head lights, guide arrows; additive soft pools/sprites excluded), GTAO ambient occlusion,
+      SMAA, final composite with ACES tone map, contrast/saturation grade, vignette, subtle chromatic
+      aberration, dithering and radial speed blur (speed + nitrous).
+- [x] Day look: deeper blue sky/haze, warmer stronger sun (5.0), lower fill and environment, darker asphalt and
+      terrain, exposure 0.80, contrast 1.15 / saturation 1.18, city-building sun shadows. Night keeps the neon look.
+- [x] Quality Low / Medium / High in menu and pause (saved in `sfu-render-quality-v1`); auto pick Medium on weak
+      GPUs (software GL, integrated, unknown), High on discrete/mobile-pro GPUs, Low on phones. Each level changes
+      real cost: DPR cap 1.0/1.5/2.0, shadows 1024 half-rate / 2048 / 2048, bloom off / half-res / full-res,
+      AO off / half-res / full-res, SMAA off / on / on, blur 0 / 6 / 10 taps. Low-fps fallback drops AO, then
+      internal resolution, then bloom without changing the saved setting.
+- [x] Auto-detect: Medium on weak GPUs (checked on SwiftShader: boots Medium, locked with `?lock` for shots).
+- [x] Screenshots checked: `screenshots/phase4-{menu-night,menu-day,menu-low,race-night,race-speed,race-day,garage}.jpg`.
+- Note: 60 fps could not be measured here; test VM uses SwiftShader software GL (2 cores). Draw cost was
+      verified structurally (pipeline state per level) and relative submit time, not real GPU fps.

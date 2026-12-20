@@ -1,6 +1,7 @@
 // SF Underground - main controller: save data, renderer, screens, HUD, minimap, input and frame loop.
 import * as THREE from './three.js';
-import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from './three.js';
+// RENDERFX: renderer, post-processing and quality switch live in ./renderfx.js
+import { createRenderer, createRenderFX } from './renderfx.js';
 import * as D from './data.js';
 import { AudioEngine } from './audio.js';
 import { buildWorld, terrainHeight } from './world.js';
@@ -62,15 +63,9 @@ export function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringif
 const canvasEl = $('gl');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: !isMobile, powerPreference: 'high-performance' });
+  // RENDERFX: pixel ratio cap 2, sRGB output, ACES, PCFSoft shadows
+  renderer = createRenderer(canvasEl, isMobile);
 } catch (e) { $('loading').innerHTML = '<div class="ld-logo">WEBGL NOT AVAILABLE</div>'; throw e; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5));
-renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 export const world = buildWorld(renderer, { mobile: isMobile });
 export const showroom = buildShowroom(world.env);
@@ -78,18 +73,14 @@ export const audio = new AudioEngine();
 export const raceCam = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 5200);
 const menuCam = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 5200);
 
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(world.scene, menuCam);
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), isMobile ? 0.4 : 0.5, 0.4, 0.9);
-composer.addPass(renderPass);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
-composer.setPixelRatio(renderer.getPixelRatio());
-composer.setSize(window.innerWidth, window.innerHeight);
+// RENDERFX: selective bloom, AO, SMAA, vignette, chromatic aberration, dither, speed blur, quality
+const fx = createRenderFX({ renderer, world, showroom, cameras: { race: raceCam, menu: menuCam }, mobile: isMobile });
+fx.onQualityChange((name) => { if (typeof toast === 'function') toast('GRAPHICS: ' + name.toUpperCase()); });
+fx.bindQualityUI();
 
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false); composer.setSize(w, h);
+  fx.resize(w, h);
   raceCam.aspect = w / h; raceCam.updateProjectionMatrix();
   menuCam.aspect = w / h; menuCam.updateProjectionMatrix();
   showroom.resize(w / h);
@@ -112,8 +103,9 @@ export function setScreen(name) {
   const map = { menu: els.menu, events: els.events, garage: els.garage, race: els.hud, results: els.results };
   for (const k in map) map[k].classList.toggle('hidden', k !== name);
   els.audiobar.classList.toggle('hidden', name === 'race' || name === 'results');
-  if (name === 'garage') { renderPass.scene = showroom.scene; renderPass.camera = showroom.camera; }
-  else { renderPass.scene = world.scene; renderPass.camera = name === 'race' || name === 'results' ? raceCam : menuCam; }
+  // RENDERFX: point the post chain at the active scene/camera
+  if (name === 'garage') fx.setView(showroom.scene, showroom.camera);
+  else fx.setView(world.scene, name === 'race' || name === 'results' ? raceCam : menuCam);
   els.pause.classList.add('hidden');
 }
 function setMusicLabel(name) { const el = $('music-name'); if (el) el.textContent = save.music ? (D.TRACK_NAMES[name] || '—') : 'MUTED'; }
@@ -195,6 +187,7 @@ function applyDaylight() {
   if (tag) tag.innerHTML = on ? 'SAN FRANCISCO <i>·</i> DAYLIGHT' : 'SAN FRANCISCO <i>·</i> AFTER DARK';
   document.body.classList.toggle('day', on);
   for (const ch of player.vis?.group?.children || []) if (ch.isSpotLight) ch.intensity = on ? 70 : 500;
+  fx.setDaylight(on); // RENDERFX: day/night light, fog, exposure and grade tuning
 }
 function toggleDaylight() {
   ensureAudio(); save.day = !save.day; writeSave(); applyDaylight(); audio.click();
@@ -414,23 +407,8 @@ function saveCrew(silent) {
 // =================================================================== main loop
 let lastT = performance.now() / 1000;
 let menuT = 0, prevGear = 1;
-const FORCE_HQ = /[?&]hq/.test(location.search);
-let quality = 0, qTime = 0, qFrames = 0, qWarmup = 3.5;
-function stepQuality(rawDt) {
-  if (FORCE_HQ || quality >= 3) return;
-  if (qWarmup > 0) { qWarmup -= rawDt; return; }
-  qTime += rawDt; qFrames++;
-  if (qTime < 2.2) return;
-  const fps = qFrames / qTime; qTime = 0; qFrames = 0;
-  if (fps >= 36) return;
-  quality++;
-  const dpr = window.devicePixelRatio || 1;
-  const pr = [Math.min(dpr, isMobile ? 1.15 : 1.5), Math.min(dpr, 1.0), 0.8, 0.62][quality];
-  renderer.setPixelRatio(pr); composer.setPixelRatio(pr);
-  renderer.setSize(window.innerWidth, window.innerHeight, false); composer.setSize(window.innerWidth, window.innerHeight);
-  if (quality >= 2) { bloom.enabled = false; world.scene.traverse((o) => { if (o.isDirectionalLight) o.castShadow = false; }); }
-  qWarmup = 1.2;
-}
+// RENDERFX: the old low-fps fallback now asks the quality profiles for a lighter frame
+function stepQuality(rawDt) { fx.stepAuto(rawDt); }
 
 function frame(nowMs) {
   requestAnimationFrame(frame);
@@ -476,7 +454,14 @@ function frame(nowMs) {
     world.update(dt, now, SHOW.x, SHOW.z);
     if (sparks) sparks.update(dt);
   }
-  composer.render();
+  // RENDERFX: radial speed blur amount at speed and on nitrous
+  let fxBlur = 0;
+  if (screen === 'race' && race) {
+    const top = Math.max(1, player.stats.topSpeed / 3.6), sf = clamp(Math.abs(player.vF) / top, 0, 1.25);
+    const boosting = player.boosting && race.state === 'run';
+    fxBlur = clamp((sf - 0.38) / 0.62, 0, 1); fxBlur = fxBlur * fxBlur * 0.7 + (boosting ? 0.38 : 0);
+  }
+  fx.render(dt, now, Math.min(1, fxBlur));
 }
 
 // =================================================================== boot
@@ -491,7 +476,9 @@ function boot() {
   requestAnimationFrame(frame);
   window.__sfu = {
     save, player, audio, world,
-    get quality() { return quality; },
+    get quality() { return fx.level; },
+    get fx() { return fx; },
+    setQuality(q) { fx.setQuality(q, true); },
     get race() { return race; },
     get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1) }; },
     get vis() { const g = player.vis && player.vis.group; return g ? { v: g.visible, x: +g.position.x.toFixed(1), y: +g.position.y.toFixed(1), z: +g.position.z.toFixed(1) } : null; },
