@@ -14,28 +14,70 @@ export const STREET_HALF = 350;
 // ---------------------------------------------------------------- street identities (real streets from sfdata)
 // style = facade family, h = height range (m), store = shopfronts, brick tones, trees, wires, park = parked car density.
 export const STREETS = {
-  'Van Ness Avenue': { style: 'deco', h: [20, 44], store: true, tree: 0.5, wire: true, park: 0.6, signs: ['VAN NESS MOTORS', 'CIVIC HARDWARE', 'GRAND BALLROOM', 'AUTO ROW', 'POLK ST CAFE'], accent: '#d9b26a' },
-  'Polk Street': { style: 'italianate', h: [11, 18], store: true, tree: 0.9, wire: true, park: 0.9, signs: ['POLK ST DELI', 'NOODLE HOUSE', 'TAVERN', 'BOOKS & NEWS', 'LAUNDROMAT', 'PIZZA SLICE'], accent: '#2fb7a8' },
-  'Larkin Street': { style: 'italianate', h: [12, 22], store: true, tree: 0.7, wire: true, park: 0.8, signs: ['LITTLE SAIGON', 'PHO 88', 'BANH MI', 'GOLDEN LOTUS', 'MARKET', 'TEA HOUSE'], accent: '#e0a23a' },
-  'Hyde Street': { style: 'brick', h: [12, 20], store: true, tree: 0.4, wire: true, park: 0.7, signs: ['HYDE HOTEL', 'CABLE CAR GRILL', 'CORNER STORE', 'ROOMS', 'DINER'], accent: '#c9563c' },
-  'Franklin Street': { style: 'edwardian', h: [14, 26], store: false, tree: 0.8, wire: true, park: 0.7, signs: ['FRANKLIN ARMS', 'APARTMENTS', 'DENTAL', 'STUDIO'], accent: '#8a9bb0' },
-  'Post Street': { style: 'deco', h: [18, 38], store: true, tree: 0.4, wire: false, park: 0.6, signs: ['POST THEATRE', 'JEWELERS', 'TAILOR', 'CAFE ROMA', 'CAMERA SHOP', 'GALLERY'], accent: '#e8c95a' },
-  'Geary Street': { style: 'deco', h: [16, 30], store: true, tree: 0.5, wire: true, park: 0.8, signs: ['GEARY CINEMA', 'RECORDS', 'DONUTS', 'LIQUOR', 'BARBER', 'CHINA TOWN'], accent: '#ff7a3c' },
-  'Geary Boulevard': { style: 'modern', h: [16, 32], store: true, tree: 0.5, wire: false, park: 0.7, signs: ['BULEVARD MARKET', 'PHARMACY', 'CLEANERS', 'SUSHI', 'BANK'], accent: '#4fc3f7' },
-  "O'Farrell Street": { style: 'edwardian', h: [14, 28], store: true, tree: 0.5, wire: true, park: 0.8, signs: ['O FARRELL HOTEL', 'THEATRE', 'PAWN SHOP', 'TACOS', 'LOUNGE', 'CAFE'], accent: '#ffae42' },
-  'Ellis Street': { style: 'brick', h: [11, 20], store: true, tree: 0.4, wire: true, park: 0.8, signs: ['ELLIS HOTEL', 'JAZZ CLUB', 'BARBER', 'GROCERY', 'MISSION STYLE'], accent: '#d65a5a' },
-  'Eddy Street': { style: 'brick', h: [10, 18], store: true, tree: 0.4, wire: true, park: 0.8, signs: ['EDDY LIQUOR', 'THAI FOOD', 'HOSTEL', 'DONUT', 'MARKET', 'CURIOS'], accent: '#b06ad6' },
-  'Turk Street': { style: 'brick', h: [11, 22], store: true, tree: 0.5, wire: true, park: 0.8, signs: ['TURK ST MARKET', 'CAFE', 'PHARMACY', 'LAUNDRY', 'SOUL FOOD'], accent: '#f2a65a' },
-  'Sutter Street': { style: 'deco', h: [16, 34], store: true, tree: 0.4, wire: false, park: 0.7, signs: ['SUTTER HOTEL', 'GALLERY', 'FLORIST', 'BISTRO', 'BAKERY'], accent: '#7be0c2' },
-  'Olive Street': { style: 'stucco', h: [8, 14], store: false, tree: 0.9, wire: true, park: 0.4, signs: ['OLIVE HOUSE', 'STUDIO'], accent: '#a3c96a' },
-  'Willow Street': { style: 'stucco', h: [8, 15], store: false, tree: 0.9, wire: true, park: 0.4, signs: ['WILLOW COURT'], accent: '#a3c96a' },
-  'Myrtle Street': { style: 'stucco', h: [8, 14], store: false, tree: 0.8, wire: true, park: 0.4, signs: ['MYRTLE ARMS'], accent: '#c9a36a' },
+  'Van Ness Avenue': { style: 'deco', h: [20, 44], store: true, tree: 0.8, wire: true, park: 0.6, signs: ['VAN NESS MOTORS', 'CIVIC HARDWARE', 'GRAND BALLROOM', 'AUTO ROW', 'POLK ST CAFE'], accent: '#d9b26a' },
+  'Polk Street': { style: 'italianate', h: [11, 18], store: true, tree: 0.95, wire: true, park: 0.9, signs: ['POLK ST DELI', 'NOODLE HOUSE', 'TAVERN', 'BOOKS & NEWS', 'LAUNDROMAT', 'PIZZA SLICE'], accent: '#2fb7a8' },
+  'Larkin Street': { style: 'italianate', h: [12, 22], store: true, tree: 0.9, wire: true, park: 0.8, signs: ['LITTLE SAIGON', 'PHO 88', 'BANH MI', 'GOLDEN LOTUS', 'MARKET', 'TEA HOUSE'], accent: '#e0a23a' },
+  'Hyde Street': { style: 'brick', h: [12, 20], store: true, tree: 0.88, wire: true, park: 0.7, signs: ['HYDE HOTEL', 'CABLE CAR GRILL', 'CORNER STORE', 'ROOMS', 'DINER'], accent: '#c9563c' },
+  'Franklin Street': { style: 'edwardian', h: [14, 26], store: false, tree: 0.95, wire: true, park: 0.7, signs: ['FRANKLIN ARMS', 'APARTMENTS', 'DENTAL', 'STUDIO'], accent: '#8a9bb0' },
+  'Post Street': { style: 'deco', h: [18, 38], store: true, tree: 0.85, wire: false, park: 0.6, signs: ['POST THEATRE', 'JEWELERS', 'TAILOR', 'CAFE ROMA', 'CAMERA SHOP', 'GALLERY'], accent: '#e8c95a' },
+  'Geary Street': { style: 'deco', h: [16, 30], store: true, tree: 0.96, wire: true, park: 0.8, signs: ['GEARY CINEMA', 'RECORDS', 'DONUTS', 'LIQUOR', 'BARBER', 'CHINA TOWN'], accent: '#ff7a3c' },
+  'Geary Boulevard': { style: 'modern', h: [16, 32], store: true, tree: 0.9, wire: false, park: 0.7, signs: ['BULEVARD MARKET', 'PHARMACY', 'CLEANERS', 'SUSHI', 'BANK'], accent: '#4fc3f7' },
+  "O'Farrell Street": { style: 'edwardian', h: [14, 28], store: true, tree: 0.9, wire: true, park: 0.8, signs: ['O FARRELL HOTEL', 'THEATRE', 'PAWN SHOP', 'TACOS', 'LOUNGE', 'CAFE'], accent: '#ffae42' },
+  'Ellis Street': { style: 'brick', h: [11, 20], store: true, tree: 0.88, wire: true, park: 0.8, signs: ['ELLIS HOTEL', 'JAZZ CLUB', 'BARBER', 'GROCERY', 'MISSION STYLE'], accent: '#d65a5a' },
+  'Eddy Street': { style: 'brick', h: [10, 18], store: true, tree: 0.88, wire: true, park: 0.8, signs: ['EDDY LIQUOR', 'THAI FOOD', 'HOSTEL', 'DONUT', 'MARKET', 'CURIOS'], accent: '#b06ad6' },
+  'Turk Street': { style: 'brick', h: [11, 22], store: true, tree: 0.9, wire: true, park: 0.8, signs: ['TURK ST MARKET', 'CAFE', 'PHARMACY', 'LAUNDRY', 'SOUL FOOD'], accent: '#f2a65a' },
+  'Sutter Street': { style: 'deco', h: [16, 34], store: true, tree: 0.85, wire: false, park: 0.7, signs: ['SUTTER HOTEL', 'GALLERY', 'FLORIST', 'BISTRO', 'BAKERY'], accent: '#7be0c2' },
+  'Olive Street': { style: 'stucco', h: [8, 14], store: false, tree: 1.0, wire: true, park: 0.4, signs: ['OLIVE HOUSE', 'STUDIO'], accent: '#a3c96a' },
+  'Willow Street': { style: 'stucco', h: [8, 15], store: false, tree: 1.0, wire: true, park: 0.4, signs: ['WILLOW COURT'], accent: '#a3c96a' },
+  'Myrtle Street': { style: 'stucco', h: [8, 14], store: false, tree: 0.95, wire: true, park: 0.4, signs: ['MYRTLE ARMS'], accent: '#c9a36a' },
   'Fern Street': { style: 'victorian', h: [9, 16], store: false, tree: 1.0, wire: true, park: 0.4, signs: ['FERN COTTAGE'], accent: '#e6a6c9' },
   'Larch Street': { style: 'victorian', h: [9, 15], store: false, tree: 1.0, wire: true, park: 0.4, signs: ['LARCH ROW'], accent: '#e6a6c9' },
-  'Alice B. Toklas Place': { style: 'stucco', h: [8, 12], store: false, tree: 0.8, wire: true, park: 0.2, signs: ['TOKLAS PLACE'], accent: '#c9a36a' },
-  'Starr King Way': { style: 'stucco', h: [8, 14], store: false, tree: 0.8, wire: true, park: 0.4, signs: ['STARR KING'], accent: '#c9a36a' },
-  'Peter Yorke Way': { style: 'brick', h: [9, 14], store: false, tree: 0.8, wire: true, park: 0.3, signs: ['YORKE HOUSE'], accent: '#c9563c' },
-  'Dodge Street': { style: 'stucco', h: [8, 12], store: false, tree: 0.9, wire: true, park: 0.2, signs: ['DODGE PLACE'], accent: '#a3c96a' },
+  'Alice B. Toklas Place': { style: 'stucco', h: [8, 12], store: false, tree: 0.95, wire: true, park: 0.2, signs: ['TOKLAS PLACE'], accent: '#c9a36a' },
+  'Starr King Way': { style: 'stucco', h: [8, 14], store: false, tree: 0.9, wire: true, park: 0.4, signs: ['STARR KING'], accent: '#c9a36a' },
+  'Peter Yorke Way': { style: 'brick', h: [9, 14], store: false, tree: 0.9, wire: true, park: 0.3, signs: ['YORKE HOUSE'], accent: '#c9563c' },
+  'Dodge Street': { style: 'stucco', h: [8, 12], store: false, tree: 0.95, wire: true, park: 0.2, signs: ['DODGE PLACE'], accent: '#a3c96a' },
+};
+
+// Trees: species mixes per street (so no two streets look alike) and the species parameters.
+// Heights in metres, canopy spread in metres, colours are layered leaf tones; blossom adds small flecks.
+export const SPECIES = {
+  sycamore: { hMin: 5.0, hMax: 6.9, cMin: 0.96, cMax: 1.26, spread: 1.22, yScale: 0.78, trunk: '#6f6656', trunkR: 1.25, trunkFrac: 0.52, blobs: 4, colors: ['#5c7a3e', '#4d6c34', '#6a8846'] },
+  linden: { hMin: 4.2, hMax: 5.7, cMin: 0.85, cMax: 1.15, spread: 1.0, yScale: 0.95, trunk: '#4a3b2c', trunkR: 1.0, trunkFrac: 0.48, blobs: 4, colors: ['#3a5e2e', '#456b35', '#325329'] },
+  ficus: { hMin: 4.6, hMax: 6.2, cMin: 0.95, cMax: 1.25, spread: 1.1, yScale: 0.88, trunk: '#5a4a3a', trunkR: 1.05, trunkFrac: 0.42, blobs: 4, colors: ['#264d2b', '#2f5a33', '#214425'] },
+  ginkgo: { hMin: 4.0, hMax: 5.4, cMin: 0.72, cMax: 0.95, spread: 0.78, yScale: 1.18, trunk: '#5b4d3a', trunkR: 0.9, trunkFrac: 0.55, blobs: 3, colors: ['#6f8a35', '#7d993f', '#63802f'] },
+  plum: { hMin: 3.2, hMax: 4.4, cMin: 0.68, cMax: 0.92, spread: 0.8, yScale: 0.84, trunk: '#3a2e28', trunkR: 0.85, trunkFrac: 0.45, blobs: 3, colors: ['#5c3147', '#6a3b52', '#4e2a3e'] },
+  pear: { hMin: 4.2, hMax: 5.6, cMin: 0.8, cMax: 1.08, spread: 0.95, yScale: 1.0, trunk: '#4a3f30', trunkR: 1.0, trunkFrac: 0.5, blobs: 3, colors: ['#486a33', '#55783c', '#3f6030'], blossom: '#f4f0e2' },
+  olive: { hMin: 3.0, hMax: 4.0, cMin: 0.62, cMax: 0.85, spread: 0.82, yScale: 0.8, trunk: '#5a5142', trunkR: 0.9, trunkFrac: 0.42, blobs: 3, colors: ['#6b7a58', '#7a8864', '#5e6d4e'] },
+  jacaranda: { hMin: 4.6, hMax: 6.0, cMin: 0.95, cMax: 1.2, spread: 1.05, yScale: 1.0, trunk: '#4a4034', trunkR: 0.95, trunkFrac: 0.5, blobs: 4, colors: ['#4a6a3a', '#55753f', '#426034'], blossom: '#9b7fe6' },
+  maple: { hMin: 4.0, hMax: 5.4, cMin: 0.82, cMax: 1.08, spread: 1.0, yScale: 0.9, trunk: '#3e342c', trunkR: 1.0, trunkFrac: 0.48, blobs: 4, colors: ['#7a4a2a', '#8a5a30', '#6a3f24'] },
+  eucalyptus: { hMin: 5.6, hMax: 7.6, cMin: 0.85, cMax: 1.1, spread: 0.88, yScale: 1.25, trunk: '#8a8272', trunkR: 1.3, trunkFrac: 0.62, blobs: 3, colors: ['#63785a', '#72876a', '#566b4e'] },
+};
+export const DEFAULT_SPECIES = ['linden', 'sycamore', 'pear'];
+export const SHRUB_COLS = ['#2f5a2c', '#3a6a34', '#46753b', '#2a4f2a', '#4e7a3c'];
+export const FLOWER_COLS = ['#ff5d73', '#ffd45a', '#f08ad8', '#fff3e0', '#8f8cff', '#ff9248', '#e84f8a'];
+export const STREET_SPECIES = {
+  'Van Ness Avenue': ['sycamore', 'pear', 'ginkgo'],
+  'Polk Street': ['ficus', 'linden', 'pear', 'plum'],
+  'Larkin Street': ['linden', 'ginkgo', 'pear'],
+  'Hyde Street': ['plum', 'linden', 'olive'],
+  'Franklin Street': ['sycamore', 'linden', 'maple'],
+  'Post Street': ['ginkgo', 'sycamore', 'pear'],
+  'Geary Street': ['sycamore', 'pear', 'linden', 'jacaranda'],
+  'Geary Boulevard': ['sycamore', 'ginkgo', 'maple'],
+  "O'Farrell Street": ['linden', 'olive', 'pear'],
+  'Ellis Street': ['plum', 'ficus', 'pear'],
+  'Eddy Street': ['ginkgo', 'linden', 'plum'],
+  'Turk Street': ['sycamore', 'ficus', 'olive'],
+  'Sutter Street': ['ginkgo', 'linden', 'maple'],
+  'Olive Street': ['olive', 'plum', 'linden'],
+  'Willow Street': ['eucalyptus', 'sycamore', 'pear'],
+  'Myrtle Street': ['linden', 'plum', 'ginkgo'],
+  'Fern Street': ['eucalyptus', 'maple', 'linden', 'pear'],
+  'Larch Street': ['pear', 'ficus', 'plum', 'ginkgo'],
+  'Alice B. Toklas Place': ['olive', 'pear', 'plum'],
+  'Starr King Way': ['sycamore', 'ginkgo', 'linden'],
+  'Peter Yorke Way': ['ficus', 'pear', 'olive'],
+  'Dodge Street': ['plum', 'linden', 'ginkgo'],
 };
 
 const STYLES = {
@@ -309,7 +351,7 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
     bark: new Bucket(), wire: new Bucket(), lamp: new Bucket(), marker: new Bucket(), people: new Bucket(), name: new Bucket(),
   };
   const root = new THREE.Group(); root.name = 'street-district'; root.frustumCulled = false;
-  const report = { buildings: 0, streets: [], parked: 0, wires: 0, trees: 0 };
+  const report = { buildings: 0, streets: [], parked: 0, wires: 0, trees: 0, shrubs: 0, flowerBeds: 0, flowers: 0 };
   const streetReport = new Map();
 
   // existing colliders/footprints to keep buildings apart
@@ -362,7 +404,15 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
     return true;
   };
 
-  const streetInfo = (name) => { let s = streetReport.get(name); if (!s) { s = { name, segments: 0, buildings: 0, trees: 0, poles: 0, cars: 0, crosses: 0 }; streetReport.set(name, s); } return s; };
+  const streetInfo = (name) => { let s = streetReport.get(name); if (!s) { s = { name, segments: 0, buildings: 0, trees: 0, poles: 0, cars: 0, crosses: 0, shrubs: 0, flowerBeds: 0, flowers: 0, treeSpecies: {} }; streetReport.set(name, s); } return s; };
+  // true when (x,z) is outside every other street's road + sidewalk corridor
+  const pointClearOfOtherRoads = (x, z, way, margin = 0.25) => {
+    for (const n of segNear(x, z, 16)) {
+      if (n.s.way === way) continue;
+      if (n.d < n.s.hw + WALK_W + margin) return false;
+    }
+    return true;
+  };
 
   // parked-car state (declared before the street loop so addParked() can be called from it)
   const parkedGroup = new THREE.Group(); parkedGroup.name = 'parked-cars';
@@ -595,22 +645,45 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
             const p = (du, off) => { const x = a[0] + ux * du + nx * side * off, z = a[1] + uz * du + nz * side * off; return [x, terrainHeight(x, z) + 0.252, z]; };
             B.decal.quad(p(d, off0), p(d + 4.4, off0), p(d + 4.4, off1), p(d, off1), [0, 1, 0], C('#2a2a1e'));
             B.decal.quad(p(d + 0.3, off0 + 0.25), p(d + 4.1, off0 + 0.25), p(d + 4.1, off1 - 0.2), p(d + 0.3, off1 - 0.2), [0, 1, 0], C('#3c5a2a'));
+            // flowers and small shrubs in the planted strip, low enough to keep the walk clear
+            const fr = rng(Math.round(a[0] * 11 + a[1] * 23 + d * 5 + side * 3));
+            const nCl = 2 + ((fr() * 3) | 0);
+            for (let k = 0; k < nCl; k++) {
+              const du = d + 0.5 + fr() * 3.4, off = hw + 0.82 + fr() * 0.3;
+              const px = a[0] + ux * du + nx * side * off, pz = a[1] + uz * du + nz * side * off;
+              addFlowerClump(px, terrainHeight(px, pz) + 0.25, pz, fr, info);
+            }
+            if (fr() < 0.55) {
+              const du = d + 0.8 + fr() * 2.8, off = hw + 1.1 + fr() * 0.22;
+              const px = a[0] + ux * du + nx * side * off, pz = a[1] + uz * du + nz * side * off;
+              addShrub(px, terrainHeight(px, pz) + 0.24, pz, fr, info, 0.55 + fr() * 0.25, fr() < 0.5);
+            }
           }
         }
       }
 
       // ---------- 3. street trees
+      // Each street has its own species mix and density. Spacing, height, canopy size and species vary tree to tree.
       const treeRng = rng(Math.round(a[0] * 5 + a[1] * 11 + 77));
+      const spList = STREET_SPECIES[w.name] || DEFAULT_SPECIES;
       for (const side of [-1, 1]) {
-        const spacing = 12 + (1 - theme.tree) * 14;
-        for (let d = spacing * (0.4 + treeRng() * 0.5); d < len - 5; d += spacing * (0.8 + treeRng() * 0.5)) {
-          const t = d / len; if (nearX(t, 8)) continue;
-          if (treeRng() > theme.tree) continue;
-          const off = hw + 1.15 + treeRng() * 0.7;
-          const x = a[0] + ux * d + nx * side * off, z = a[1] + uz * d + nz * side * off;
+        const baseSpacing = 8.4 + (1 - theme.tree) * 7.0;
+        let d = 2.2 + treeRng() * 4.6;
+        while (d < len - 4.5) {
+          const step = baseSpacing * (0.78 + treeRng() * 0.52);
+          const t = d / len;
+          const roll = treeRng(), speciesRoll = treeRng(), offRoll = treeRng(), hRoll = treeRng(), scRoll = treeRng(), shapeRoll = treeRng();
+          const curD = d; d += step;
+          if (nearX(t, 6.5)) continue;
+          // small natural gaps: sparse streets keep a few, dense streets almost none
+          const gapChance = Math.max(0.02, (1 - theme.tree) * 0.5);
+          if (roll < gapChance) continue;
+          const off = hw + 1.05 + offRoll * 0.7;
+          const x = a[0] + ux * curD + nx * side * off, z = a[1] + uz * curD + nz * side * off;
           if (Math.abs(x) > HIN || Math.abs(z) > HIN) continue;
-          // tree well
           const gy = terrainHeight(x, z);
+          if (gy < 0.6) continue;
+          // tree well
           const tw = 0.62;
           // soil pit + metal tree-well grate frame around it
           B.decal.quad([x - tw, gy + 0.248, z - tw], [x - tw, gy + 0.248, z + tw], [x + tw, gy + 0.248, z + tw], [x + tw, gy + 0.248, z - tw], [0, 1, 0], C('#2a2118'));
@@ -621,8 +694,21 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
             const gz = z + gk * 0.3;
             B.metal.quad([x - tw + 0.16, gy + 0.253, gz - 0.04], [x - tw + 0.16, gy + 0.253, gz + 0.04], [x + tw - 0.16, gy + 0.253, gz + 0.04], [x + tw - 0.16, gy + 0.253, gz - 0.04], [0, 1, 0], C('#1c1f23'));
           }
-          addTree(B, x, gy, z, 3.6 + treeRng() * 2.2, 0.85 + treeRng() * 0.5, treeRng);
+          // a few low flowers around every third tree well
+          if (treeRng() < 0.34) {
+            const fr2 = rng(Math.round(x * 13 + z * 7 + 3));
+            for (let k = 0; k < 2; k++) {
+              const fa = fr2() * Math.PI * 2, fr = 0.68 + fr2() * 0.16;
+              addFlowerClump(x + Math.cos(fa) * fr, gy + 0.25, z + Math.sin(fa) * fr, fr2, info);
+            }
+          }
+          const spKey = spList[(speciesRoll * spList.length) | 0];
+          const sp = SPECIES[spKey] || SPECIES.linden;
+          const hgt = (sp.hMin + hRoll * (sp.hMax - sp.hMin)) * (0.94 + shapeRoll * 0.12);
+          const sc = sp.cMin + scRoll * (sp.cMax - sp.cMin);
+          addTree(B, x, gy, z, hgt, sc, treeRng, sp);
           info.trees++; report.trees++;
+          info.treeSpecies[spKey] = (info.treeSpecies[spKey] || 0) + 1;
         }
       }
 
@@ -793,7 +879,8 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
   };
   for (const w of ways) {
     const theme = w.name && STREETS[w.name]; if (!theme) continue;
-    const hw = (ROAD_W[w.cls] || 14) / 2;
+          const hw = (ROAD_W[w.cls] || 14) / 2;
+    const info = streetInfo(w.name);
     for (let si = 0; si < w.pts.length - 1; si++) {
       const clip = clipSegmentToCore(w.pts[si], w.pts[si + 1], H + 8); if (!clip) continue;
       const a = clip[0], b = clip[1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 4) continue;
@@ -802,12 +889,27 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
       const xs = intersectionsOn(seg);
       const wallC = C(['#8a7a66', '#7a6a58', '#9a8c76'][w.cls % 3]);
       for (const side of [-1, 1]) {
+        let lastBase = -99, lastBed = -99;
         for (let d = 1.2; d < len - 1; d += 2.0) {
           const t = (d + 1) / len;
-          if (xs.some((xc) => Math.abs(t - xc.t) * len < (xc.hw || hw) + WALK_W + 0.4)) continue;
           const fx = a[0] + ux * (d + 1) + nx * side * (hw + WALK_W + 0.42), fz = a[1] + uz * (d + 1) + nz * side * (hw + WALK_W + 0.42);
           if (Math.abs(fx) > HIN || Math.abs(fz) > HIN || terrainHeight(fx, fz) < 0.6) continue;
-          if (frontCovered(fx - nx * side * 0.9, fz - nz * side * 0.9)) continue;
+          if (xs.some((xc) => Math.abs(t - xc.t) * len < (xc.hw || hw) + WALK_W + 0.4)) continue;
+          const cr = rng(Math.round(fx * 29 + fz * 13 + d * 7 + side * 31));
+          if (frontCovered(fx - nx * side * 0.9, fz - nz * side * 0.9)) {
+            // building base: small raised planters between the building and the kerb, clear of the walking path
+            if (d - lastBase > 12 + cr() * 9) {
+              const pw = 1.1 + cr() * 0.9;
+              const flowered = cr() < 0.72;
+              const along = (cr() - 0.5) * 0.3;
+              const pcx = fx - nx * side * 0.42 + ux * along, pcz = fz - nz * side * 0.42 + uz * along;
+              if (Math.abs(pcx) < HIN && Math.abs(pcz) < HIN && terrainHeight(pcx, pcz) >= 0.6 && pointClearOfOtherRoads(pcx, pcz, w, 0.1)) {
+                addPlanter(pcx, pcz, ux, uz, nx * side, nz * side, pw, cr, info, flowered);
+                lastBase = d;
+              }
+            }
+            continue;
+          }
           const y = terrainHeight(fx, fz);
           const q = (du, dv, yy) => [fx + ux * du + nx * side * dv, yy, fz + uz * du + nz * side * dv];
           // 2 m wall length, 1.0 m high, with cap
@@ -823,6 +925,34 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
           const hc = C(['#3d6434', '#456f3a', '#355a2e'][(d | 0) % 3]);
           B.foliage.quad(q(-wl, 0.26, y + 0.55), q(wl, 0.26, y + 0.55), q(wl, 0.86, y + 1.0), q(-wl, 0.86, y + 1.0), [-nx * side, 0.6, -nz * side], hc);
           B.foliage.quad(q(-wl, 0.86, y + 1.0), q(wl, 0.86, y + 1.0), q(wl, 0.2, y + 1.22), q(-wl, 0.2, y + 1.22), [0, 0.8, -0.6], hc.map((v) => v * 1.08));
+          // uncovered frontage / empty lot: flower bed and shrubs in the setback behind the low wall
+          if (d - lastBed > 4.6 + cr() * 4.5) {
+            const bx = fx + nx * side * 1.12, bz = fz + nz * side * 1.12;
+            if (terrainHeight(bx, bz) >= 0.6 && pointClearOfOtherRoads(bx, bz, w, 0.15)) {
+              const deep = !frontCovered(fx + nx * side * 1.6, fz + nz * side * 1.6);
+              const bw = 1.5 + cr() * 1.2;
+              addFlowerBed(bx, bz, ux, uz, nx * side, nz * side, bw, deep ? 0.7 : 0.42, cr, info);
+              if (deep && cr() < 0.7) {
+                const sx = fx + nx * side * 1.9, sz = fz + nz * side * 1.9;
+                addShrub(sx, terrainHeight(sx, sz) + 0.02, sz, cr, info, 0.9 + cr() * 0.45, cr() < 0.5);
+              }
+              lastBed = d;
+            }
+          }
+        }
+      }
+      // corner flower beds on the building side of the sidewalk, just past the crosswalk ramps
+      for (const xc of xs) {
+        for (const [side, sgn] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+          const tt = xc.t + sgn * ((xc.hw || hw) + 3.5) / len;
+          if (tt < 0.03 || tt > 0.97) continue;
+          const crn = rng(Math.round(a[0] * 17 + a[1] * 29 + xc.t * 977 + side * 7 + sgn * 11));
+          if (crn() > 0.75) continue;
+          const off = hw + WALK_W - 0.45;
+          const cx = a[0] + ux * len * tt + nx * side * off, cz = a[1] + uz * len * tt + nz * side * off;
+          if (Math.abs(cx) > HIN || Math.abs(cz) > HIN || terrainHeight(cx, cz) < 0.6) continue;
+          if (!pointClearOfOtherRoads(cx, cz, w, 0.2)) continue;
+          addFlowerBed(cx, cz, ux, uz, nx * side, nz * side, 1.1 + crn() * 0.6, 0.55, crn, info);
         }
       }
     }
@@ -1123,39 +1253,134 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
     Lp.box(b.people, 0, h * 0.92, 0, 0.22, 0.25, 0.23, skin);
     Lp.box(b.people, 0, h * 0.97, -0.02, 0.24, 0.16, 0.25, hairC);
   }
-  // street tree: trunk + 3 lumpy foliage blobs (octahedron-ish clustered triangles)
-  function addTree(B, x, gy, z, hgt, sc, r) {
-    const bark = C('#4a3626'), g0 = C(['#24421f', '#2c4f27', '#203a20', '#30552c'][(r() * 4) | 0]);
-    const tr = 0.16 * sc, th = hgt * 0.55;
+  // lumpy low-poly foliage mound shared by trees, shrubs and hedges (triangles, vertex colours)
+  function pushBlob(bucket, cx, cy, cz, rad, ys, col, r, rings, segs) {
+    const pts = [];
+    for (let ry = 0; ry <= rings; ry++) {
+      const phi = (ry / rings) * Math.PI, row = [];
+      for (let s = 0; s < segs; s++) {
+        const th2 = (s / segs) * Math.PI * 2, wob = 0.82 + r() * 0.36;
+        row.push([cx + Math.sin(phi) * Math.cos(th2) * rad * wob, cy + Math.cos(phi) * rad * ys * wob, cz + Math.sin(phi) * Math.sin(th2) * rad * wob]);
+      }
+      pts.push(row);
+    }
+    for (let ry = 0; ry < rings; ry++) for (let s = 0; s < segs; s++) {
+      const s2 = (s + 1) % segs, a = pts[ry][s], b2 = pts[ry][s2], c = pts[ry + 1][s2], d2 = pts[ry + 1][s];
+      const shade = 0.82 + r() * 0.32;
+      if (ry > 0) { const n = norm(cross(sub(b2, a), sub(c, a))); bucket.tri(a, b2, c, n, col.map((v) => v * shade)); }
+      if (ry < rings - 1) { const n = norm(cross(sub(c, a), sub(d2, a))); bucket.tri(a, c, d2, n, col.map((v) => v * shade)); }
+    }
+  }
+  // small crossed-quad petal cluster (flowers on shrubs, beds and blossom trees)
+  function flowerHead(x, y, z, size, col, r) {
+    const a = r() * Math.PI, dx0 = Math.cos(a), dz0 = Math.sin(a);
+    for (const [dx, dz] of [[dx0, dz0], [-dz0, dx0]]) {
+      const p0 = [x - dx * size, y, z - dz * size], p1 = [x + dx * size, y, z + dz * size];
+      const p2 = [x + dx * size, y + size * 1.5, z + dz * size], p3 = [x - dx * size, y + size * 1.5, z - dz * size];
+      B.foliage.quad(p0, p1, p2, p3, [0, 1, 0], col);
+    }
+  }
+  // street tree: species-specific trunk, canopy shape, height, spread and optional blossom
+  function addTree(B, x, gy, z, hgt, sc, r, sp) {
+    sp = sp || SPECIES.linden;
+    const bark = C(sp.trunk), pal = sp.colors.map((h) => C(h));
+    const g0 = pal[(r() * pal.length) | 0];
+    const tr = 0.15 * sc * (sp.trunkR || 1), th = hgt * (sp.trunkFrac || 0.5);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2, a2 = ((i + 1) / 4) * Math.PI * 2;
       const p0 = [x + Math.cos(a) * tr, gy, z + Math.sin(a) * tr], p1 = [x + Math.cos(a2) * tr, gy, z + Math.sin(a2) * tr];
       const p2 = [x + Math.cos(a2) * tr * 0.7, gy + th, z + Math.sin(a2) * tr * 0.7], p3 = [x + Math.cos(a) * tr * 0.7, gy + th, z + Math.sin(a) * tr * 0.7];
       const n = norm(cross(sub(p1, p0), [0, 1, 0])); B.bark.quad(p0, p1, p2, p3, n, bark);
     }
-    const blob = (cx, cy, cz, rad, col) => {
-      // 8-sided lumpy sphere (triangles) - reads as real foliage, not a cone
-      const rings = 3, segs = 7, pts = [];
-      for (let ry = 0; ry <= rings; ry++) {
-        const phi = (ry / rings) * Math.PI, row = [];
-        for (let s = 0; s < segs; s++) {
-          const th2 = (s / segs) * Math.PI * 2, wob = 0.82 + r() * 0.36;
-          row.push([cx + Math.sin(phi) * Math.cos(th2) * rad * wob, cy + Math.cos(phi) * rad * 0.82 * wob, cz + Math.sin(phi) * Math.sin(th2) * rad * wob]);
-        }
-        pts.push(row);
-      }
-      for (let ry = 0; ry < rings; ry++) for (let s = 0; s < segs; s++) {
-        const s2 = (s + 1) % segs, a = pts[ry][s], b2 = pts[ry][s2], c = pts[ry + 1][s2], d2 = pts[ry + 1][s];
-        const shade = 0.82 + r() * 0.32;
-        if (ry > 0) { const n = norm(cross(sub(b2, a), sub(c, a))); B.foliage.tri(a, b2, c, n, col.map((v) => v * shade)); }
-        if (ry < rings - 1) { const n = norm(cross(sub(c, a), sub(d2, a))); B.foliage.tri(a, c, d2, n, col.map((v) => v * shade)); }
-      }
-    };
     const topY = gy + hgt;
-    blob(x, topY - 0.2 * sc, z, 1.75 * sc, g0);
-    blob(x + 1.0 * sc, topY - 0.9 * sc, z + 0.5 * sc, 1.35 * sc, g0.map((v) => v * 0.92));
-    blob(x - 0.9 * sc, topY - 1.0 * sc, z - 0.6 * sc, 1.25 * sc, g0.map((v) => v * 1.06));
-    blob(x + 0.2 * sc, topY + 0.75 * sc, z - 0.5 * sc, 1.15 * sc, g0.map((v) => v * 1.1));
+    const spread = sp.spread || 1, ys = sp.yScale || 0.85;
+    const nBlob = sp.blobs + ((r() * 2) | 0);
+    const mainR = (1.45 + r() * 0.35) * sc * spread;
+    pushBlob(B.foliage, x, topY - 0.25 * sc, z, mainR, ys, g0, r, 3, 7);
+    for (let k = 1; k < nBlob; k++) {
+      const ang = r() * Math.PI * 2, rr = (0.72 + r() * 0.58) * sc * spread;
+      const up = (k === 1 ? 0.22 : -0.3 - r() * 0.42) * sc;
+      const br = (0.68 + r() * 0.42) * sc * spread;
+      const col = pal[((r() * pal.length) | 0)].map((v) => v * (0.88 + r() * 0.24));
+      pushBlob(B.foliage, x + Math.cos(ang) * rr, topY + up, z + Math.sin(ang) * rr, br, ys * (0.9 + r() * 0.2), col, r, 3, 6);
+    }
+    if (sp.blossom) {
+      const bc = C(sp.blossom), n = 5 + ((r() * 6) | 0);
+      for (let k = 0; k < n; k++) {
+        const ang = r() * Math.PI * 2, rad = (0.3 + r() * 0.85) * sc * spread;
+        flowerHead(x + Math.cos(ang) * rad, topY + (r() - 0.35) * sc, z + Math.sin(ang) * rad, 0.1 + r() * 0.07, bc.map((v) => v * (0.85 + r() * 0.3)), r);
+      }
+    }
+  }
+  // low shrub mound, optionally with flower heads
+  function addShrub(x, gy, z, r, info, sc, withFlowers) {
+    sc = sc || 1;
+    const rad = (0.42 + r() * 0.36) * sc, hgt = (0.34 + r() * 0.4) * sc;
+    const col = C(SHRUB_COLS[(r() * SHRUB_COLS.length) | 0]);
+    pushBlob(B.foliage, x, gy + hgt * 0.5, z, rad, 0.82, col, r, 2, 6);
+    if (r() < 0.65) pushBlob(B.foliage, x + (r() - 0.5) * rad * 1.5, gy + hgt * 0.42, z + (r() - 0.5) * rad * 1.5, rad * (0.55 + r() * 0.25), 0.8, col.map((v) => v * (0.86 + r() * 0.3)), r, 2, 5);
+    if (withFlowers) {
+      const n = 3 + ((r() * 4) | 0);
+      for (let k = 0; k < n; k++) {
+        const a = r() * Math.PI * 2, rr = r() * rad * 0.7;
+        flowerHead(x + Math.cos(a) * rr, gy + hgt * (0.55 + r() * 0.35), z + Math.sin(a) * rr, 0.06 + r() * 0.045, C(FLOWER_COLS[(r() * FLOWER_COLS.length) | 0]), r);
+      }
+    }
+    report.shrubs++; if (info) info.shrubs++;
+  }
+  // clump of leafy stems with crossed-quad flower heads
+  function addFlowerClump(x, gy, z, r, info) {
+    const n = 2 + ((r() * 3) | 0);
+    for (let k = 0; k < n; k++) {
+      const a = r() * Math.PI * 2, rr = r() * 0.24;
+      const fx = x + Math.cos(a) * rr, fz = z + Math.sin(a) * rr;
+      const fh = 0.16 + r() * 0.26, fs = 0.075 + r() * 0.05;
+      const col = C(FLOWER_COLS[(r() * FLOWER_COLS.length) | 0]);
+      const leaf = C(SHRUB_COLS[(r() * SHRUB_COLS.length) | 0]);
+      for (const [dx, dz] of [[1, 0], [0, 1]]) {
+        const p0 = [fx - dx * 0.13, gy + 0.02, fz - dz * 0.13], p1 = [fx + dx * 0.13, gy + 0.02, fz + dz * 0.13];
+        B.foliage.quad(p0, p1, [p1[0], gy + 0.16 + r() * 0.08, p1[2]], [p0[0], gy + 0.16 + r() * 0.08, p0[2]], [0, 1, 0], leaf);
+      }
+      flowerHead(fx, gy + fh, fz, fs, col, r);
+    }
+    report.flowers++; if (info) info.flowers++;
+  }
+  // small soil bed with edging, flower clumps and an occasional shrub
+  function addFlowerBed(cx, cz, ux, uz, nxS, nzS, wAlong, dDeep, r, info) {
+    const gy = terrainHeight(cx, cz); if (gy < 0.6) return;
+    const yaw = Math.atan2(nxS, nzS);
+    const y = gy + 0.03;
+    wbox(B.decal, cx, y, cz, wAlong, 0.04, dDeep, yaw, C('#322619'));
+    wbox(B.prop, cx, gy + 0.07, cz, wAlong + 0.08, 0.14, 0.09, yaw, C('#8a8274'));
+    const ptA = (du, dv) => { const px = cx + ux * du + nxS * dv, pz = cz + uz * du + nzS * dv; return [px, terrainHeight(px, pz) + 0.04, pz]; };
+    // front edging rail (kerb side of the bed)
+    for (const s of [-1, 1]) B.prop.quad(ptA(-wAlong / 2, s * dDeep / 2), ptA(wAlong / 2, s * dDeep / 2), [ptA(wAlong / 2, s * dDeep / 2)[0], gy + 0.14, ptA(wAlong / 2, s * dDeep / 2)[2]], [ptA(-wAlong / 2, s * dDeep / 2)[0], gy + 0.14, ptA(-wAlong / 2, s * dDeep / 2)[2]], [0, 1, 0], C('#8a8274'));
+    const nClump = Math.max(2, Math.round(wAlong * 1.6 + r() * 1.5));
+    for (let k = 0; k < nClump; k++) {
+      const du = (r() - 0.5) * (wAlong - 0.35), dv = (r() - 0.5) * (dDeep - 0.3);
+      addFlowerClump(cx + ux * du + nxS * dv, gy + 0.02, cz + uz * du + nzS * dv, r, info);
+    }
+    if (r() < 0.45 + dDeep * 0.3) {
+      const du = (r() - 0.5) * (wAlong - 0.6), dv = (r() - 0.5) * (dDeep - 0.35);
+      addShrub(cx + ux * du + nxS * dv, gy + 0.02, cz + uz * du + nzS * dv, r, info, 0.72 + r() * 0.35, r() < 0.4);
+    }
+    report.flowerBeds++; if (info) info.flowerBeds++;
+  }
+  // raised planter box against a building base, planted with flowers or a small shrub
+  function addPlanter(cx, cz, ux, uz, nxS, nzS, wAlong, r, info, withFlowers) {
+    const gy = terrainHeight(cx, cz); if (gy < 0.6) return;
+    const yaw = Math.atan2(nxS, nzS);
+    const wood = C(['#5a4634', '#4a3a2c', '#6a5442'][(r() * 3) | 0]);
+    wbox(B.prop, cx, gy + 0.19, cz, wAlong, 0.38, 0.5, yaw, wood, wood.map((v) => v * 1.15));
+    wbox(B.decal, cx, gy + 0.385, cz, wAlong - 0.14, 0.02, 0.36, yaw, C('#322619'));
+    const n = withFlowers ? 2 + ((r() * 2) | 0) : 1;
+    for (let k = 0; k < n; k++) {
+      const du = (r() - 0.5) * (wAlong - 0.45);
+      const px = cx + ux * du, pz = cz + uz * du;
+      if (withFlowers) addFlowerClump(px, gy + 0.39, pz, r, info);
+      else addShrub(px, gy + 0.38, pz, r, info, 0.55 + r() * 0.25, r() < 0.4);
+    }
+    report.flowerBeds++; if (info) info.flowerBeds++;
   }
 
   // ================================================================ parked cars
