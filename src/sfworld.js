@@ -12,6 +12,7 @@ import { buildWet } from './wet.js';
 import { buildRoofs } from './roofs.js';
 import { buildLandmarks5 } from './landmarks5.js';
 import { inCore, buildBackdrop, buildStreetTrees, buildDistrict } from './herocore.js';
+import { buildStreetDistrict } from './streetmap.js';
 const PHASE5_SUBDIV = (pts, maxLen) => { const out = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxLen)); for (let k = 1; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return out; };
 
 // ---------------------------------------------------------------- projection helpers
@@ -1096,7 +1097,7 @@ export function buildWorld(renderer, opts = {}) {
           const t = (s + bw / 2) / len; s += bw + 6 + rnd() * 4;
           if (t > 1) break;
           const cx = a[0] + dx * t + nx * side * (hw + WALK_W + bd / 2 + 2.6), cz = a[1] + dz * t + nz * side * (hw + WALK_W + bd / 2 + 2.6);
-          if (!inCore(cx, cz)) continue; // HERO CORE: buildings only inside the 3 km x 3 km core
+          if (inCore(cx, cz)) continue; // street-by-street district builds the core; generic blocks fill outside it
           if (Math.hypot(cx, cz) > 1350) continue; // HERO CORE: denser core, fade to backdrop beyond
           if (cx < TB.x0 + 220 || cx > TB.x1 - 220 || cz < TB.z0 + 220 || cz > TB.z1 - 220) continue;
           if (terrainHeight(cx, cz) < 0.6 || landFactor(cx, cz) < 0.6 || nearReserved(cx, cz)) continue;
@@ -1130,8 +1131,8 @@ export function buildWorld(renderer, opts = {}) {
           const cornerH = [terrainHeight(c00[0], c00[1]), terrainHeight(c10[0], c10[1]), terrainHeight(c11[0], c11[1]), terrainHeight(c01[0], c01[1]), terrainHeight(cx, cz)];
           const cornerLand = [landFactor(c00[0], c00[1]), landFactor(c10[0], c10[1]), landFactor(c11[0], c11[1]), landFactor(c01[0], c01[1]), landFactor(cx, cz)];
           if (Math.min(...cornerH) < 0.45 || Math.min(...cornerLand) < 0.55) continue;
-          // only place buildings within the compact hero-core district
-          if (!inCore(cx, cz)) continue;
+          // the compact core is built street by street (src/streetmap.js)
+          if (inCore(cx, cz)) continue;
           // raw base height (not the lifted surface) so the base sits on the ground and never floats on a downhill side
           const yBase = Math.min(...cornerH) - 0.8;
           h = Math.max(h, Math.max(...cornerH) - yBase + 2.0);
@@ -1424,13 +1425,11 @@ export function buildWorld(renderer, opts = {}) {
       propsTotal, waterProps, bridges: bridges.map((b) => ({ ax: b.A[0], az: b.A[1], bx: b.B[0], bz: b.B[1], len: b.len, deckY: b.deckY, wayClass: b.cls, pts: b.pts ? b.pts.map((q) => [q[0], q[1]]) : [[b.A[0], b.A[1]], [b.B[0], b.B[1]]] })),
     };
   }
-  // ---- HERO CORE: add backdrop skyline + street trees for compact district
-  try { buildBackdrop(scene, terrainHeight); } catch (e) { console.warn('backdrop:', e); }
-  try { buildStreetTrees(scene, terrainHeight, rng); } catch (e) { console.warn('street trees:', e); }
-  // HERO CORE compact district: new varied street-wall geometry from src/district.js
-  try { buildDistrict(scene, terrainHeight, 90909, { onStreet, addBox }); } catch (e) { console.warn('district:', e); }
+  // ---- compact district built street by street (src/streetmap.js)
+  let streetDistrict = null;
+  try { streetDistrict = buildStreetDistrict(scene, terrainHeight, { ways: wayList, ROAD_W, WALK_W, rng, onStreet, addBox }); } catch (e) { console.warn('street district:', e); };
 
-  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count };
+  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count, streetDistrict };
 }
 
 // Bridge corridors derived from the real motorway / trunk road ways that cross water, so the bridge visuals,
