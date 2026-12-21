@@ -65,8 +65,8 @@ const countSlot = (parts, slot) => (parts && parts[slot] ? parts[slot].length : 
     qa: { model: 'procedural', spoiler: mods.spoiler | 0, spoilerParts: countSlot(parts, 'spoiler'), rimParts: Math.max(countSlot(parts, 'rims'), wheels.spin.length * 2), exhaustParts: countSlot(parts, 'exhaust'), exhaustBaked: false, kitParts: countSlot(parts, 'kit'), rims: mods.rims | 0 },
 `],
     ['car api qa',
-      '    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,\n',
-      '    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false, qa: fb.qa,\n'],
+      '  const api = {\n    group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims },\n    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,\n',
+      '  const api = {\n    group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims },\n    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false, qa: fb.qa,\n'],
     ['car glb qa',
       `      buildGlbContent(template, spec, carDef, mods, g, api, ownedGlb);
       api.glb = true;

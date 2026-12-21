@@ -1,0 +1,24 @@
+name: sfu-fix-instrument
+on:
+  push:
+    branches: [fix/roads-bridges-v2]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/roads-bridges-v2
+          fetch-depth: 0
+      - name: Restore instrument.mjs and amend merge commit
+        run: |
+          git fetch origin main
+          git show origin/main:tests/qa/lib/instrument.mjs > tests/qa/lib/instrument.mjs
+          python3 -c "p='tests/qa/lib/instrument.mjs'; s=open(p).read(); assert 'qaSnap() { cameraSnap(); },' in s; open(p,'w').write(s.replace('qaSnap() { cameraSnap(); },','qaSnap() { cameraSnap(); camKeys.snapCamera(); },'))"
+          git config user.name "Roshan Patel"
+          git config user.email "oraclepromea@gmail.com"
+          git add tests/qa/lib/instrument.mjs
+          git commit --amend --no-edit
+          git push --force origin HEAD:refs/heads/fix/roads-bridges-v2
