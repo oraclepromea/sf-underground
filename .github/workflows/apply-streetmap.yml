@@ -1,0 +1,33 @@
+name: Apply street-by-street payload
+
+on:
+  push:
+    branches: [map/street-by-street]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, 'TRIGGER_STREETMAP') && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: map/street-by-street
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Unpack sources and patch the world hook
+        run: node scripts/apply-streetmap.mjs
+      - run: npm ci
+      - run: npm run build
+      - name: Commit unpacked sources, bundle and screenshots script
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A src scripts tests .gitignore game.js .github
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 1; fi
+          git commit -m "Build a compact street-by-street SF district (22 real streets) in src/streetmap.js"
+          git pull --rebase origin map/street-by-street
+          git push origin HEAD:map/street-by-street
