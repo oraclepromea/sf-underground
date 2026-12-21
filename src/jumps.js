@@ -59,10 +59,12 @@ export function jumpLift(x, z) {
     if (dx < -40 || dx > 40 || dz < -40 || dz > 40) continue;
     const u = dx * j.ux + dz * j.uz, v = -dx * j.uz + dz * j.ux;
     const hl = j.L / 2;
-    if (u < -hl || u > hl || Math.abs(v) > j.hw) continue;
-    // smooth wedge: flat start, steepest at the lip (slope 2*H/L)
-    const t = (u + hl) / j.L, e = Math.max(0, Math.min(1, (j.hw - Math.abs(v)) / 0.9));
-    h = Math.max(h, j.H * t * t * e);
+    if (u < -hl || u > hl * 2 || Math.abs(v) > j.hw) continue;
+    // Smooth ramp: flat start, steepest at the lip (slope 2*H/L), then the same curve back down after the lip so
+    // the road surface has no vertical step where the car leaves the ramp.
+    const e = Math.max(0, Math.min(1, (j.hw - Math.abs(v)) / 0.9));
+    const t = u <= hl ? (u + hl) / j.L : 1 - (u - hl) / j.L;
+    if (t > 0) h = Math.max(h, j.H * t * t * e);
   }
   return h;
 }

@@ -65,8 +65,8 @@ const countSlot = (parts, slot) => (parts && parts[slot] ? parts[slot].length : 
     qa: { model: 'procedural', spoiler: mods.spoiler | 0, spoilerParts: countSlot(parts, 'spoiler'), rimParts: Math.max(countSlot(parts, 'rims'), wheels.spin.length * 2), exhaustParts: countSlot(parts, 'exhaust'), exhaustBaked: false, kitParts: countSlot(parts, 'kit'), rims: mods.rims | 0 },
 `],
     ['car api qa',
-      '    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,\n',
-      '    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false, qa: fb.qa,\n'],
+      '  const api = {\n    group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims },\n    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,\n',
+      '  const api = {\n    group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims },\n    tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false, qa: fb.qa,\n'],
     ['car glb qa',
       `      buildGlbContent(template, spec, carDef, mods, g, api, ownedGlb);
       api.glb = true;
@@ -219,8 +219,8 @@ const MM_R`],
 }
 `],
     ['main sfu cam + QA',
-      '    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: cameraPanInfo().available }; },\n',
-      '    get cam() { return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(2), z: +raceCam.position.z.toFixed(1), ground: +terrainHeight(raceCam.position.x, raceCam.position.z).toFixed(2), clearance: +(raceCam.position.y - terrainHeight(raceCam.position.x, raceCam.position.z)).toFixed(2), fov: +raceCam.fov.toFixed(1), aspect: +raceCam.aspect.toFixed(3), look: cameraInfo(), pan: cameraPanInfo().available }; },\n    get QA() { return qa; },\n    get qa() { return { hud: qa.hud, tacho: qa.tacho, mismatches: qa.mismatches, frames: qa.frames, cam: qa.cam, pan: cameraPanInfo().available, zeroFrames: qa.zeroFrames, boostedAtZero: qa.boostedAtZero, fullChargeSeen: qa.fullChargeSeen }; },\n    qaSnap() { cameraSnap(); }, // QA: snap the chase camera after a test teleport\n'],
+      '    get cam() { const pi = cameraPanInfo(); return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(1), z: +raceCam.position.z.toFixed(1), look: cameraInfo(), pan: pi.available, panAngle: pi.angle, panTarget: pi.target }; },\n',
+      '    get cam() { const pi = cameraPanInfo(); return { x: +raceCam.position.x.toFixed(1), y: +raceCam.position.y.toFixed(2), z: +raceCam.position.z.toFixed(1), ground: +terrainHeight(raceCam.position.x, raceCam.position.z).toFixed(2), clearance: +(raceCam.position.y - terrainHeight(raceCam.position.x, raceCam.position.z)).toFixed(2), fov: +raceCam.fov.toFixed(1), aspect: +raceCam.aspect.toFixed(3), look: cameraInfo(), pan: pi.available, panAngle: pi.angle, panTarget: pi.target }; },\n    get QA() { return qa; },\n    get qa() { return { hud: qa.hud, tacho: qa.tacho, mismatches: qa.mismatches, frames: qa.frames, cam: qa.cam, pan: cameraPanInfo().available, zeroFrames: qa.zeroFrames, boostedAtZero: qa.boostedAtZero, fullChargeSeen: qa.fullChargeSeen }; },\n    qaSnap() { cameraSnap(); }, // QA: snap the chase camera after a test teleport\n'],
     ['main sim noHud',
       `          if (sparks) sparks.update(0.016);
           updateHUD(input);
