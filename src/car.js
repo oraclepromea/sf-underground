@@ -611,7 +611,8 @@ export function buildCar(carDef, mods) {
     reportModelError(carDef.id, 'public/models/cars/manifest.json (no GLB entry for car "' + carDef.id + '")', 'model spec missing');
     return {
       group: g, wheels: fb.wheels, flames: fb.flames, dims: { ...fb.dims },
-      tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat, neonLight: fb.neonLight, glb: false,
+      tailMat: fb.tailMat, headMat: fb.headMat, paintMat: fb.paintMat,
+      neonLight: fb.neonLight, glb: false,
       parts: fb.parts, plate: carDef.plate, setBrake() {}, setBoostFx() {}, setBrakeGlb() {},
     };
   }

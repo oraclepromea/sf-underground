@@ -152,8 +152,9 @@ export function stepPlayer(dt, inp, now) {
       p.vx *= 0.86; p.vz *= 0.86;
     }
   }
-  // real SF city bounds (projected metres)
-  const BX0 = -8700, BX1 = 4800, BZ0 = -6400, BZ1 = 6400;
+  // real SF city bounds (projected metres) - match the road/terrain extent so the bay bridges and their
+  // Oakland / Berkeley / Treasure Island approaches are drivable end to end.
+  const BX0 = -9200, BX1 = 12200, BZ0 = -6800, BZ1 = 6800;
   const lim = (v, lo, hi, key) => {
     if (v < lo) { if (key === 'x') { p.x = lo; if (p.vx < 0) { if (p.vx < -6) onPlayerCrash(-p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = lo; if (p.vz < 0) { if (p.vz < -6) onPlayerCrash(-p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
     if (v > hi) { if (key === 'x') { p.x = hi; if (p.vx > 0) { if (p.vx > 6) onPlayerCrash(p.vx, p.x, p.z, now); p.vx = -p.vx * 0.2; } } else { p.z = hi; if (p.vz > 0) { if (p.vz > 6) onPlayerCrash(p.vz, p.x, p.z, now); p.vz = -p.vz * 0.2; } } }
