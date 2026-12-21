@@ -78,14 +78,13 @@ function inRoadMask(x, z) {
   if (!_roadMask) {
     _roadMask = new Set();
     const mark = (x, z) => { const i = Math.floor(x / 24), j = Math.floor(z / 24); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) _roadMask.add((i + a) + ',' + (j + b)); };
-    // city streets only (motorways/trunks are bridges and freeways, they keep their own decks)
-    for (const w of rawWays()) {
-      // PHASE5: city streets plus freeways/bridge approaches on land (cls 0-1 over water keep their decks)
+    // Every road in the final (deduped, healed, connected) graph gets a road corridor cell so terrain never
+    // drops below the waterline under a road ribbon.
+    for (const w of sfWays()) {
       const cls = w.cls;
       for (let k = 0; k < w.pts.length - 1; k++) {
         const a = w.pts[k], b = w.pts[k + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(len / 16));
         for (let t = 0; t <= n; t++) {
-          if (cls < 2 || cls > 5) { if (cls === 6 || landFactor(a[0] + dx * t / n, a[1] + dz * t / n) < 0.6) continue; }
           mark(a[0] + dx * t / n, a[1] + dz * t / n);
         }
       }
@@ -93,20 +92,28 @@ function inRoadMask(x, z) {
   }
   return _roadMask.has(Math.floor(x / 24) + ',' + Math.floor(z / 24));
 }
-let _bridgeSegs = null;
-function bridgeSegs() {
-  if (_bridgeSegs) return _bridgeSegs;
-  _bridgeSegs = [];
-  // motorway / trunk segments that pass over water are bridge decks (Golden Gate Bridge, Bay Bridge and their approaches)
-  for (const w of rawWays()) {
-    if (w.cls > 1) continue;
+let _bridgeSegs = null, _bridgeInfo = null;
+function bridgeInfo() {
+  if (_bridgeInfo) return _bridgeInfo;
+  _bridgeInfo = [];
+  // motorway / trunk segments that pass over water are bridge decks (Golden Gate Bridge, Bay Bridge and their
+  // approaches), taken from the same deduped road list the renderer and physics use so every deck segment matches
+  // its road strip and keeps its orientation.
+  for (const w of sfWays()) {
+    if (w.cls > 1 || w.connector) continue;
     for (let k = 0; k < w.pts.length - 1; k++) {
       const a = w.pts[k], b = w.pts[k + 1];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.5) continue;
       let over = 0;
       for (const t of [0.25, 0.5, 0.75]) { if (landFactor(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) < 0.85) over++; }
-      if (over >= 2) _bridgeSegs.push([a, b]);
+      if (over >= 2) _bridgeInfo.push({ a, b, cls: w.cls, way: w, ax: a[0], az: a[1], bx: b[0], bz: b[1], len });
     }
   }
+  return _bridgeInfo;
+}
+function bridgeSegs() {
+  if (_bridgeSegs) return _bridgeSegs;
+  _bridgeSegs = bridgeInfo().map((s) => [s.a, s.b]);
   return _bridgeSegs;
 }
 function baseHeight(x, z) {
@@ -115,6 +122,7 @@ function baseHeight(x, z) {
   let h = demAt(x, z) + 0.4;
   const land = inRoadMask(x, z) ? 1 : landFactor(x, z);
   let y = -4.5 + (h + 4.5) * land;
+  if (inRoadMask(x, z)) y = Math.max(y, -1.0); // roads stay above the waterline even where a bridge/causeway crosses the bay
   const dg = segDist(x, z, GG_A, GG_B);
   if (dg[0] < 110) y = Math.max(y, 9 * (1 - smooth(55, 100, dg[0])) - 1);
   const db = segDist(x, z, BB_A, BB_B);
@@ -243,7 +251,254 @@ export function sfWays() {
   dedupeWays(_ways);
   healWays(_ways);
   dedupeWays(_ways);
+  pruneOverlaps(_ways);
+  connectWays(_ways);
   return _ways;
+}
+// Remove parallel road strips that still lie on top of each other (opposite-direction duplicates, split ways that
+// converge). Only the overlapping stretch is cut from the shorter way; the rest of that street stays in the graph.
+function pruneOverlaps(ways) {
+  const lenOf = (w) => { let l = 0; for (let i = 0; i < w.pts.length - 1; i++) l += Math.hypot(w.pts[i + 1][0] - w.pts[i][0], w.pts[i + 1][1] - w.pts[i][1]); return l; };
+  const cos12 = Math.cos(12 * Math.PI / 180), cell = 64;
+  const findPairs = () => {
+    const segs = [];
+    ways.forEach((w, wi) => {
+      const pts = w.pts;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+        if (l < 0.05) continue;
+        segs.push({ wi, ax, az, bx, bz, ux: dx / l, uz: dz / l, len: l, cls: w.cls });
+      }
+    });
+    const grid = new Map();
+    segs.forEach((s, i) => {
+      const x0 = Math.floor((Math.min(s.ax, s.bx) - 3) / cell), x1 = Math.floor((Math.max(s.ax, s.bx) + 3) / cell);
+      const z0 = Math.floor((Math.min(s.az, s.bz) - 3) / cell), z1 = Math.floor((Math.max(s.az, s.bz) + 3) / cell);
+      for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) { const k = ix * 100003 + iz; let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(i); }
+    });
+    const pairs = new Map();
+    for (const arr of grid.values()) {
+      for (let x = 0; x < arr.length; x++) for (let y = x + 1; y < arr.length; y++) {
+        const i = arr[x], j = arr[y]; if (i === j) continue;
+        const A = segs[i], B = segs[j]; if (A.wi === B.wi) continue;
+        const dot = A.ux * B.ux + A.uz * B.uz; if (Math.abs(dot) < cos12) continue;
+        const cross = A.ux * B.uz - A.uz * B.ux; if (Math.abs(cross) > 0.21) continue;
+        const dx = B.ax - A.ax, dz = B.az - A.az;
+        const lat = Math.abs(dx * (-A.uz) + dz * A.ux); if (lat > 2.5) continue;
+        let t0 = dx * A.ux + dz * A.uz, t1 = t0 + dot * B.len; if (t1 < t0) { const tt = t0; t0 = t1; t1 = tt; }
+        const overlap = Math.min(A.len, t1) - Math.max(0, t0); if (overlap <= 8) continue;
+        const la = lenOf(ways[A.wi]), lb = lenOf(ways[B.wi]);
+        const v = la <= lb ? A.wi : B.wi, o = v === A.wi ? B.wi : A.wi;
+        let set = pairs.get(v); if (!set) pairs.set(v, set = new Set()); set.add(o);
+      }
+    }
+    return pairs;
+  };
+  // Cut samples of the victim way that run parallel within 2.6 m of any other way in the overlap group.
+  const trimWay = (w, others) => {
+    const O = others.map((wi) => ways[wi]).filter(Boolean);
+    const osegs = [];
+    for (const ow of O) {
+      for (let k = 0; k < ow.pts.length - 1; k++) {
+        const ax = ow.pts[k][0], az = ow.pts[k][1], bx = ow.pts[k + 1][0], bz = ow.pts[k + 1][1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+        if (l >= 0.05) osegs.push({ ax, az, ux: dx / l, uz: dz / l, len: l });
+      }
+    }
+    const step = 2.0, samples = [];
+    for (let i = 0; i < w.pts.length - 1; i++) {
+      const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 0.05) continue;
+      const ux = dx / l, uz = dz / l, n = Math.max(1, Math.ceil(l / step));
+      for (let k = 0; k < n; k++) {
+        const t = k / n, x = a[0] + dx * t, z = a[1] + dz * t;
+        let covered = false;
+        for (const o of osegs) {
+          if (Math.abs(ux * o.ux + uz * o.uz) < cos12) continue;
+          let ot = (x - o.ax) * o.ux + (z - o.az) * o.uz; ot = Math.max(0, Math.min(o.len, ot));
+          if (Math.hypot(x - (o.ax + o.ux * ot), z - (o.az + o.uz * ot)) <= 2.6) { covered = true; break; }
+        }
+        samples.push({ x, z, covered });
+      }
+    }
+    const last = w.pts[w.pts.length - 1];
+    let covered = false;
+    for (const o of osegs) {
+      let ot = (last[0] - o.ax) * o.ux + (last[1] - o.az) * o.uz; ot = Math.max(0, Math.min(o.len, ot));
+      if (Math.hypot(last[0] - (o.ax + o.ux * ot), last[1] - (o.az + o.uz * ot)) <= 2.6) { covered = true; break; }
+    }
+    samples.push({ x: last[0], z: last[1], covered });
+    const runs = []; let cur = [];
+    for (const s of samples) {
+      if (s.covered) { if (cur.length >= 2) runs.push(cur); cur = []; }
+      else cur.push([s.x, s.z]);
+    }
+    if (cur.length >= 2) runs.push(cur);
+    return runs.map((pts) => { const nw = { cls: w.cls, name: w.name, pts }; if (w.healed) nw.healed = true; return nw; })
+      .filter((nw) => { let l = 0; for (let i = 0; i < nw.pts.length - 1; i++) l += Math.hypot(nw.pts[i + 1][0] - nw.pts[i][0], nw.pts[i + 1][1] - nw.pts[i][1]); return l > 1.5; });
+  };
+  for (let pass = 0; pass < 8; pass++) {
+    const pairs = findPairs();
+    if (!pairs.size) return;
+    const victims = [...pairs.keys()].sort((a, b) => b - a);
+    for (const vi of victims) {
+      const w = ways[vi]; if (!w) continue;
+      if (w.connector) continue;
+      const pieces = trimWay(w, [...pairs.get(vi)]);
+      ways.splice(vi, 1, ...pieces);
+    }
+  }
+}
+// Join the road graph into one connected network with no dead-end strips. Dead-end endpoints get a short connector
+// to the nearest other road; isolated components get a connector to the main network; bridge deck ends that would
+// not touch another motorway/trunk road get a connector too. All connectors are normal road ways flagged
+// { connector: true } so the rest of the world builds them like any other street.
+function connectWays(ways) {
+  const cell = 64;
+  const segs = [];
+  const grid = new Map();
+  const gkey = (ix, iz) => ix * 100003 + iz;
+  const indexSeg = (si) => {
+    const s = segs[si];
+    const x0 = Math.floor(Math.min(s.ax, s.bx) / cell), x1 = Math.floor(Math.max(s.ax, s.bx) / cell);
+    const z0 = Math.floor(Math.min(s.az, s.bz) / cell), z1 = Math.floor(Math.max(s.az, s.bz) / cell);
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) { const k = gkey(ix, iz); let arr = grid.get(k); if (!arr) grid.set(k, arr = []); arr.push(si); }
+  };
+  const addWay = (pts, cls, flag) => {
+    const wi = ways.length, w = { cls, name: null, pts, healed: true };
+    if (flag) w.connector = flag;
+    ways.push(w);
+    for (let k = 0; k < pts.length - 1; k++) {
+      const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+      if (l < 0.05) continue;
+      segs.push({ wi, ax, az, bx, bz, ux: dx / l, uz: dz / l, len: l, cls });
+      indexSeg(segs.length - 1);
+    }
+    return wi;
+  };
+  ways.forEach((w, wi) => {
+    const pts = w.pts;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+      if (l < 0.05) continue;
+      segs.push({ wi, ax, az, bx, bz, ux: dx / l, uz: dz / l, len: l, cls: w.cls });
+      indexSeg(segs.length - 1);
+    }
+  });
+  const nearest = (x, z, accept) => {
+    const ci = Math.floor(x / cell), cj = Math.floor(z / cell);
+    let best = Infinity, res = null;
+    for (let ring = 0; ring < 200; ring++) {
+      for (let a = -ring; a <= ring; a++) for (let b = -ring; b <= ring; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== ring) continue;
+        const arr = grid.get(gkey(ci + a, cj + b)); if (!arr) continue;
+        for (const si of arr) {
+          const s = segs[si];
+          let t = (x - s.ax) * s.ux + (z - s.az) * s.uz; t = Math.max(0, Math.min(s.len, t));
+          const px = s.ax + s.ux * t, pz = s.az + s.uz * t, d = Math.hypot(x - px, z - pz);
+          if (!accept(s, si, px, pz, d)) continue;
+          if (d < best) { best = d; res = { d, si, t, tx: px, tz: pz, cls: s.cls, wi: s.wi }; }
+        }
+      }
+      if (res && best <= ring * cell) break;
+    }
+    return res;
+  };
+  // 1) connect every way endpoint that is more than the dead-end tolerance from any other road
+  const n0 = ways.length;
+  for (let wi = 0; wi < n0; wi++) {
+    const w = ways[wi];
+    for (const which of [0, 1]) {
+      const p = which === 0 ? w.pts[0] : w.pts[w.pts.length - 1];
+      const q = which === 0 ? w.pts[1] : w.pts[w.pts.length - 2];
+      let ix = q ? p[0] - q[0] : 0, iz = q ? p[1] - q[1] : 0; const il = Math.hypot(ix, iz) || 1; ix /= il; iz /= il;
+      const r = nearest(p[0], p[1], (s, si, px, pz, d) => {
+        if (s.wi === wi) return false;
+        // never draw the connector back along the way's own last segment (that would duplicate the road)
+        if (d > 7.5 && ((px - p[0]) / d) * ix + ((pz - p[1]) / d) * iz < -0.55) return false;
+        return true;
+      });
+      if (r && r.d > 7.0) addWay([[p[0], p[1]], [r.tx, r.tz]], w.cls, 'endpoint');
+    }
+  }
+  // 2) union ways whose segments come within 6 m (same rule as the network connectivity check)
+  const parent = []; for (let i = 0; i < ways.length; i++) parent[i] = i;
+  const find = (x) => { if (parent[x] === undefined) parent[x] = x; while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+  const segDist = (a, b) => {
+    const cross = (ax, az, bx, bz) => ax * bz - az * bx;
+    const dp = (px, pz, s) => { let t = Math.max(0, Math.min(s.len, (px - s.ax) * s.ux + (pz - s.az) * s.uz)); return Math.hypot(px - (s.ax + s.ux * t), pz - (s.az + s.uz * t)); };
+    const r1x = b.ax - a.ax, r1z = b.az - a.az, den = cross(a.ux, a.uz, b.ux, b.uz);
+    if (Math.abs(den) > 1e-9) {
+      const t = cross(r1x, r1z, b.ux, b.uz) / den, u = cross(r1x, r1z, a.ux, a.uz) / den;
+      if (t >= 0 && t <= a.len && u >= 0 && u <= b.len) return 0;
+    }
+    return Math.min(dp(a.ax, a.az, b), dp(a.bx, a.bz, b), dp(b.ax, b.az, a), dp(b.bx, b.bz, a));
+  };
+  const ucell = 64, ugrid = new Map();
+  segs.forEach((s, i) => {
+    const x0 = Math.floor((Math.min(s.ax, s.bx) - 6) / ucell), x1 = Math.floor((Math.max(s.ax, s.bx) + 6) / ucell);
+    const z0 = Math.floor((Math.min(s.az, s.bz) - 6) / ucell), z1 = Math.floor((Math.max(s.az, s.bz) + 6) / ucell);
+    for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) { const k = gkey(ix, iz); let arr = ugrid.get(k); if (!arr) ugrid.set(k, arr = []); arr.push(i); }
+  });
+  for (const arr of ugrid.values()) {
+    for (let x = 0; x < arr.length; x++) for (let y = x + 1; y < arr.length; y++) {
+      const i = arr[x], j = arr[y]; if (i === j) continue;
+      const A = segs[i], B = segs[j]; if (A.wi === B.wi || find(A.wi) === find(B.wi)) continue;
+      if (Math.min(A.ax, A.bx) - 6 > Math.max(B.ax, B.bx) || Math.min(B.ax, B.bx) - 6 > Math.max(A.ax, A.bx) ||
+          Math.min(A.az, A.bz) - 6 > Math.max(B.az, B.bz) || Math.min(B.az, B.bz) - 6 > Math.max(A.az, A.bz)) continue;
+      if (segDist(A, B) <= 6.0) union(A.wi, B.wi);
+    }
+  }
+  // 3) bridge component gaps: connect every remaining component to the largest one by the nearest pair of segments
+  const compSize = new Map();
+  for (let i = 0; i < ways.length; i++) { const r = find(i); compSize.set(r, (compSize.get(r) || 0) + 1); }
+  let mainRoot = 0, mainN = 0; for (const [r, n] of compSize) if (n > mainN) { mainN = n; mainRoot = r; }
+  let guard = 0;
+  while (guard++ < 4096) {
+    mainRoot = find(mainRoot);
+    const comps = new Map();
+    for (let si = 0; si < segs.length; si++) { const r = find(segs[si].wi); let arr = comps.get(r); if (!arr) comps.set(r, arr = []); arr.push(si); }
+    if (comps.size <= 1) break;
+    let rr = -1, list = null;
+    for (const [r, l] of comps) if (r !== mainRoot && (!list || l.length < list.length)) { rr = r; list = l; }
+    let best = null;
+    for (const si of list) {
+      const s = segs[si];
+      for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) {
+        const q = nearest(ex, ez, (t) => find(t.wi) === find(mainRoot));
+        if (q && (!best || q.d < best.d)) { best = q; best.sx = ex; best.sz = ez; }
+      }
+    }
+    if (!best) break;
+    if (Math.hypot(best.sx - best.tx, best.sz - best.tz) < 0.5) {
+      union(rr, find(mainRoot)); continue;
+    }
+    const cwi = addWay([[best.sx, best.sz], [best.tx, best.tz]], Math.max(best.cls, 1) === 1 ? 2 : best.cls, 'component');
+    union(cwi, rr);
+    union(rr, find(mainRoot));
+  }
+  // 4) bridge joins: every motorway/trunk deck endpoint must touch another motorway/trunk road (or a connector)
+  const bridgeLike = [];
+  for (let si = 0; si < segs.length; si++) {
+    const s = segs[si]; if (s.cls > 1 || ways[s.wi].connector) continue;
+    let over = 0;
+    for (const t of [0.25, 0.5, 0.75]) if (landFactor(s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t) < 0.85) over++;
+    if (over >= 2) bridgeLike.push(si);
+  }
+  for (const si of bridgeLike) {
+    const s = segs[si];
+    for (const [ex, ez] of [[s.ax, s.az], [s.bx, s.bz]]) {
+      let joined = false;
+      nearest(ex, ez, (t, ti, px, pz, d) => { if (ti === si) return false; if (t.cls <= 1 && d <= 8.0) { joined = true; return true; } return false; });
+      if (joined) continue;
+      const r = nearest(ex, ez, (t) => t.wi !== s.wi);
+      if (r) {
+        let tx = r.tx, tz = r.tz;
+        if (Math.hypot(tx - ex, tz - ez) < 0.5) { const ts = segs[r.si]; tx = ex - ts.uz * 2; tz = ez + ts.ux * 2; }
+        if (Math.hypot(tx - ex, tz - ez) > 0.1) addWay([[ex, ez], [tx, tz]], s.cls, 'bridge');
+      }
+    }
+  }
 }
 // Remove duplicate / retraced road ways: OSM extracts and healed connectors can lay a second ribbon on top of an
 // existing street, which causes z-fighting "double decks". Any portion of a way that runs within 5 m of a kept way
@@ -692,9 +947,56 @@ export function buildWorld(renderer, opts = {}) {
     const rhw = ROAD_W[w.cls] / 2 + WALK_W;
     for (let i = 0; i < w.pts.length - 1; i++) {
       const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 0.5) continue;
-      const s = { ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len, hw: rhw };
+      const s = { ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len, hw: rhw, w };
       const x0 = Math.floor((Math.min(a[0], b[0]) - rhw) / rcell), x1 = Math.floor((Math.max(a[0], b[0]) + rhw) / rcell), z0 = Math.floor((Math.min(a[1], b[1]) - rhw) / rcell), z1 = Math.floor((Math.max(a[1], b[1]) + rhw) / rcell);
       for (let ii = x0; ii <= x1; ii++) for (let jj = z0; jj <= z1; jj++) { const k = ii + ',' + jj; let arr = roadGrid.get(k); if (!arr) { arr = []; roadGrid.set(k, arr); } arr.push(s); }
+    }
+  }
+  const roadNear = (x, z, self) => {
+    const ci = Math.floor(x / rcell), cj = Math.floor(z / rcell);
+    for (let ii = ci - 1; ii <= ci + 1; ii++) for (let jj = cj - 1; jj <= cj + 1; jj++) {
+      const arr = roadGrid.get(ii + ',' + jj); if (!arr) continue;
+      for (const s of arr) {
+        if (s.w === self) continue;
+        let t = (x - s.ax) * s.ux + (z - s.az) * s.uz; t = Math.max(0, Math.min(s.len, t));
+        if (Math.hypot(x - (s.ax + s.ux * t), z - (s.az + s.uz * t)) < 6.0) return true;
+      }
+    }
+    return false;
+  };
+  // ---- bridge deck colliders: every bridge deck segment gets thin edge barriers that follow the deck strip.
+  // Barriers keep 6 m clear at both deck ends and skip any stretch within 6 m of another road centreline, so
+  // a short stub next to a junction can never wall across the deck it joins (the drivable middle stays clear).
+  {
+    const hv = 0.35;
+    for (const bs of bridgeInfo()) {
+      const ux = (bs.bx - bs.ax) / bs.len, uz = (bs.bz - bs.az) / bs.len, nx = -uz, nz = ux;
+      const hw = ROAD_W[bs.cls] / 2;
+      let any = false;
+      for (const side of [-1, 1]) {
+        const off = side * (hw - 0.05);
+        const t0 = Math.min(6, bs.len / 2 - 1), t1 = Math.max(bs.len - 6, bs.len / 2 + 1);
+        let run = null;
+        const flush = () => {
+          if (run && run[1] - run[0] >= 1.5) {
+            const mid = (run[0] + run[1]) / 2, hu = (run[1] - run[0]) / 2;
+            const bx = bs.ax + ux * mid + nx * off, bz = bs.az + uz * mid + nz * off;
+            addBox(bx, bz, Math.abs(ux) * hu + Math.abs(nx) * hv, Math.abs(uz) * hu + Math.abs(nz) * hv, ux, uz, hu, hv);
+            any = true;
+          }
+          run = null;
+        };
+        for (let t = Math.max(0, t0); t <= Math.min(bs.len, t1); t += 1) {
+          const x = bs.ax + ux * t + nx * off, z = bs.az + uz * t + nz * off;
+          if (!roadNear(x, z, bs.way)) { if (!run) run = [t, t]; else run[1] = t; }
+          else flush();
+        }
+        flush();
+      }
+      if (!any) { // fallback: short deck with no clear edge stretch — pin a collider at its outer corner
+        const t = bs.len / 2, x = bs.ax + ux * t + nx * (hw * 0.6), z = bs.az + uz * t + nz * (hw * 0.6);
+        addBox(x, z, Math.abs(ux) * 1 + Math.abs(nx) * hv, Math.abs(uz) * 1 + Math.abs(nz) * hv, ux, uz, 1, hv);
+      }
     }
   }
   // margin > 0 widens the road corridor, margin < 0 shrinks it (the point must be that far inside the corridor edge).
@@ -1271,17 +1573,6 @@ function addLandmarks({ scene, addBox, addCircle, bridges }) {
       }
     }
     for (let i = 1; i < 26; i++) { const t = i / 26; for (const off of [-10.5, 10.5]) { const p = pt(t, off, deckY + 5.5); add(new THREE.BoxGeometry(1.3, 0.5, 1.3), glowM(0xffd9a0, 2.4), p[0], p[1], p[2]); } }
-    // deck edge barriers follow the real road centreline and leave a curb-free mouth at both ends
-    const halfW = (bGG ? ROAD_W[bGG.cls] : ROAD_W[0]) / 2;
-    for (let i = 0; i < 24; i++) {
-      const t = 0.05 + (i / 23) * 0.9;
-      if (t < 0.08 || t > 0.92) continue;
-      const fr = F.at(t);
-      for (const off of [-(halfW + 0.5), halfW + 0.5]) {
-        const p = pt(t, off, deckY);
-        addBox(p[0], p[2], 20, 20, fr.ux, fr.uz, Math.max(6, L / 34), 0.35);
-      }
-    }
   }
   // Bay Bridge (double span + LED sculpture, aligned to the real drivable road corridor)
   {
@@ -1310,16 +1601,6 @@ function addLandmarks({ scene, addBox, addCircle, bridges }) {
       const p = pt(t, 0, y - 0.3);
       add(new THREE.BoxGeometry(2.2, 0.45, 2.2), glowM(cols[i % cols.length], 1.7), p[0], y, p[2]);
       if (i % 3 === 0) { const q = pt(t, 0, deckY + 5.5); add(new THREE.BoxGeometry(1.2, 0.45, 1.2), glowM(0xfff0c8, 2.4), q[0], q[1], q[2]); }
-    }
-    const halfW2 = (bBB ? ROAD_W[bBB.cls] : ROAD_W[0]) / 2;
-    for (let i = 0; i < 24; i++) {
-      const t = 0.05 + (i / 23) * 0.9;
-      if (t < 0.08 || t > 0.92) continue;
-      const fr = F.at(t);
-      for (const off of [-(halfW2 + 0.5), halfW2 + 0.5]) {
-        const p = pt(t, off, deckY);
-        addBox(p[0], p[2], 20, 20, fr.ux, fr.uz, Math.max(6, L / 34), 0.35);
-      }
     }
   }
   // Chase Center (Mission Bay arena)
