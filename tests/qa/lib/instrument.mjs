@@ -147,7 +147,7 @@ const countSlot = (parts, slot) => (parts && parts[slot] ? parts[slot].length : 
           addBox(cx, cz, Math.abs(ax) * hw2 + Math.abs(bx) * hd2, Math.abs(az) * hw2 + Math.abs(bz) * hd2, ax, az, hw2 + 0.15, hd2 + 0.15);
 `],
     ['world qa return',
-      `  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count };
+      `  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count, streetDistrict };
 }
 `,
       `  // QA: read-only world inventory for tests/qa (no gameplay code reads this).
@@ -156,7 +156,7 @@ const countSlot = (parts, slot) => (parts && parts[slot] ? parts[slot].length : 
     bridgeSegs: bridgeSegs(), districts: DISTRICTS, buckets: city, roofBucket: city.roof,
     colliders: { boxes: qaBoxes, circles: qaCircles }, props: { hyd, bins, peds, lampSpots }, terrainBounds: TB, bridges,
   };
-  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count, qa };
+  return { scene, terrainHeight, surfaceHeight, addBox, addCircle, collideCircle, onStreet, buildings: buildingBoxes, update, setDaylight, get dayMode() { return dayMode; }, minimap: mm, mmInfo, env: E.env, water, terrainHeightAt: terrainHeight, bridges, mapCheck, jumps: jumps(), puddles: wet.count, streetDistrict, qa };
 }
 `],
   ]);
