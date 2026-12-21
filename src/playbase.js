@@ -229,20 +229,34 @@ export function syncCar(vis, x, z, yaw, fwdSpeed, dt, steer, boosting, visualRol
   if (local) {
     for (let i = 0; i < 4; i++) { const pv = pvs[i]; if (pv.userData.wheelRestY === undefined) pv.userData.wheelRestY = pv.position.y; pv.position.y = pv.userData.wheelRestY; }
     vis.group.updateMatrixWorld(true);
-    const kY = Math.max(0.2, Math.cos(pitch) * Math.cos(roll));
     const hv = new THREE.Vector3();
-    // Bounded travel (38 cm) keeps the wheel on the rim; at sharp terrain folds the old unbounded iteration could
-    // run away because roll shifts the wheel sideways across the fold. Two damped passes are enough to settle.
-    for (let it = 0; it < 6; it++) {
-      for (let i = 0; i < 4; i++) {
-        spins[i].getWorldPosition(hv);
-        const restY = pvs[i].userData.wheelRestY;
-        const want = surfaceHeight(hv.x, hv.z) + R;
-        const cur = pvs[i].position.y - restY;
-        pvs[i].position.y = restY + Math.max(-0.37, Math.min(0.37, cur + (want - hv.y) / kY));
+    // Bounded travel (37 cm) keeps the wheel on the rim and within the 0.4 m hub limit. Solve the exact contact
+    // height of each wheel inside that travel: changing the mount y also moves the wheel a little sideways when
+    // the body is pitched or rolled, so the old fixed-step iteration converged slowly on steep grades. The wheel
+    // centre is linear in the mount height, so a bracketed secant/bisection finds the root in a few samples.
+    const TRAVEL = 0.37;
+    for (let i = 0; i < 4; i++) {
+      const pv = pvs[i], restY = pv.userData.wheelRestY;
+      spins[i].getWorldPosition(hv);
+      const pe = (pv.parent || vis.group).matrixWorld.elements;
+      const ux = pe[4], uy = pe[5], uz = pe[6]; // world move of the wheel per unit mount y (parent local +y)
+      const gapAt = (m) => { const d = m - restY; return (hv.y + uy * d - R) - surfaceHeight(hv.x + ux * d, hv.z + uz * d); };
+      let a = restY - TRAVEL, b = restY + TRAVEL, fa = gapAt(a), fb = gapAt(b);
+      let best = Math.abs(fa) < Math.abs(fb) ? a : b, bf = Math.min(Math.abs(fa), Math.abs(fb));
+      if (fa * fb <= 0) {
+        for (let it = 0; it < 14; it++) {
+          if (b - a < 1e-4) break;
+          let m = fa === fb ? (a + b) / 2 : a - fa * (b - a) / (fb - fa);
+          if (!(m > Math.min(a, b) && m < Math.max(a, b))) m = (a + b) / 2;
+          const fm = gapAt(m);
+          if (Math.abs(fm) < bf) { best = m; bf = Math.abs(fm); }
+          if (bf < 5e-4) break;
+          if ((fa <= 0 && fm <= 0) || (fa >= 0 && fm >= 0)) { a = m; fa = fm; } else { b = m; fb = fm; }
+        }
       }
-      vis.group.updateMatrixWorld(true);
+      pv.position.y = best;
     }
+    vis.group.updateMatrixWorld(true);
   }
   if (vis.wheels && typeof vis.wheels.roll === 'function') {
     vis.wheels.roll((fwdSpeed * dt) / R);

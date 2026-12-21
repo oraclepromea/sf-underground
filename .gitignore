@@ -3,3 +3,5 @@ node_modules/
 *.log
 # PHASE6 (SOUND): the owner's own music files. Drop MP3/OGG/WAV files here; they are never pushed.
 /music/
+
+.qa-libs/

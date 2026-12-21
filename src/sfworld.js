@@ -73,7 +73,40 @@ const BB_A = LL(37.7870, -122.3890), BB_B = LL(37.8110, -122.3460);
 function segDist(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz; let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = Math.max(0, Math.min(1, t)); return [Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t)), t]; }
 
 const LIFT = 0.5; // road surface sits this far above the base terrain so coarse terrain cells never poke through
-let _roadMask = null;
+let _roadMask = null, _maskField = null;
+// Smooth road-mask land factor: 1 inside road corridors, fading out over ~150 m so the terrain height under a road
+// blends into the surrounding shoreline instead of jumping at a 24 m cell edge (the old cliff on the Golden Gate
+// approach where a street corridor crossed from landFactor 0 to the full DEM height).
+function roadMaskWeight(x, z) {
+  if (!_roadMask) inRoadMask(0, 0);
+  if (!_maskField) {
+    const R = 3; // dilation + box-blur radius in 24 m cells
+    let minI = 1e9, maxI = -1e9, minJ = 1e9, maxJ = -1e9;
+    for (const k of _roadMask) { const c = k.split(','), i = +c[0], j = +c[1]; if (i < minI) minI = i; if (i > maxI) maxI = i; if (j < minJ) minJ = j; if (j > maxJ) maxJ = j; }
+    const i0 = minI - R - 1, i1 = maxI + R + 1, j0 = minJ - R - 1, j1 = maxJ + R + 1;
+    const w = i1 - i0 + 1, h = j1 - j0 + 1;
+    const d = new Float32Array(w * h), a = new Float32Array(w * h), b = new Float32Array(w * h);
+    for (const k of _roadMask) {
+      const c = k.split(','), i = +c[0], j = +c[1];
+      for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) {
+        const ii = i + di - i0, jj = j + dj - j0; if (ii >= 0 && ii < w && jj >= 0 && jj < h) d[jj * w + ii] = 1;
+      }
+    }
+    // separable box blur (radius R) of the dilated mask: 1 inside a corridor, linear fade outside
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let s = 0; for (let k = Math.max(0, i - R); k <= Math.min(w - 1, i + R); k++) s += d[j * w + k]; b[j * w + i] = s / (2 * R + 1); }
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) { let s = 0; for (let k = Math.max(0, j - R); k <= Math.min(h - 1, j + R); k++) s += b[k * w + i]; a[j * w + i] = s / (2 * R + 1); }
+    _maskField = { i0, j0, w, h, a };
+  }
+  const { i0, j0, w, h, a } = _maskField;
+  const fx = x / 24 - 0.5 - i0, fz = z / 24 - 0.5 - j0;
+  const ix = Math.floor(fx), iz = Math.floor(fz);
+  if (ix < -1 || iz < -1 || ix >= w || iz >= h) return 0;
+  const tx = fx - ix, tz = fz - iz;
+  const at = (i, j) => (i < 0 || j < 0 || i >= w || j >= h) ? 0 : a[j * w + i];
+  const v00 = at(ix, iz), v10 = at(ix + 1, iz), v01 = at(ix, iz + 1), v11 = at(ix + 1, iz + 1);
+  const v = (v00 * (1 - tx) + v10 * tx) * (1 - tz) + (v01 * (1 - tx) + v11 * tx) * tz;
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
 function inRoadMask(x, z) {
   if (!_roadMask) {
     _roadMask = new Set();
@@ -120,7 +153,8 @@ function baseHeight(x, z) {
   // PHASE5: real San Francisco elevation (DEM grid from AWS Terrain Tiles / SRTM / 3DEP): Nob Hill, Russian Hill,
   // Telegraph Hill, Twin Peaks, Mount Sutro, Potrero, Pacific Heights, Lombard... real grades where SF has them.
   let h = demAt(x, z) + 0.4;
-  const land = inRoadMask(x, z) ? 1 : landFactor(x, z);
+  const lf = landFactor(x, z);
+  const land = lf + (1 - lf) * roadMaskWeight(x, z);
   let y = -4.5 + (h + 4.5) * land;
   if (inRoadMask(x, z)) y = Math.max(y, -1.0); // roads stay above the waterline even where a bridge/causeway crosses the bay
   const dg = segDist(x, z, GG_A, GG_B);
@@ -161,14 +195,17 @@ const ROAD_LIFT = 0.1, WALK_LIFT = 0.22, SIDEWALK_HW = WALK_W_SF;
 
 // ---- road surface index: the road ribbon is drawn 0.1 m above terrainHeight and the sidewalk 0.22 m above it.
 // surfaceHeight(x, z) returns the real top surface so cars, props and wheels sit ON the road / sidewalk / terrain.
+// Segments use the same 16 m subdivision and endpoint heights as the drawn road mesh (see the road ribbon build
+// below), and each cross-section is flat across its width. This makes the wheel contact query match the actual
+// road mesh: no cliff or cross-slope step inside the carriageway on bridge approaches or steep hills.
 let _surfGrid = null;
 function surfaceIndex() {
   if (_surfGrid) return _surfGrid;
   const cell = 40, grid = new Map();
   for (const w of sfWays()) {
-    const hw = ROAD_W[w.cls] / 2;
-    for (let i = 0; i < w.pts.length - 1; i++) {
-      const a = w.pts[i], b = w.pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 0.5) continue;
+    const hw = ROAD_W[w.cls] / 2, pts = PHASE5_SUBDIV(w.pts, 16);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz); if (len < 0.5) continue;
       const seg = { ax: a[0], az: a[1], ux: dx / len, uz: dz / len, len, hw, walk: w.cls >= 1 };
       const pad = hw + WALK_W;
       const x0 = Math.floor((Math.min(a[0], b[0]) - pad) / cell), x1 = Math.floor((Math.max(a[0], b[0]) + pad) / cell), z0 = Math.floor((Math.min(a[1], b[1]) - pad) / cell), z1 = Math.floor((Math.max(a[1], b[1]) + pad) / cell);
@@ -186,10 +223,9 @@ export function surfaceHeight(x, z) {
   const baseY = terrainHeight(x, z);
   if (!arr) return baseY;
   // Pick the surface of the road/sidewalk segment physically closest to (x, z). A higher switchback or
-  // overpass several metres away must not pull the car up onto it. Ties (overlapping ribbons/kerbs within
-  // 0.75 m of the nearest surface) take the higher surface so the top layer wins. Across the carriageway the
-  // ribbon height matches the drawn road mesh; toward the kerb/shoulder it blends smoothly into the terrain
-  // height at (x, z) so a car clipping a road edge on a cross-slope never meets a vertical height step.
+  // overpass several metres away must not pull the car up onto it. Ties near the nearest surface take the
+  // higher one so the top layer wins. Inside the corridor the height is the drawn ribbon (flat across the
+  // carriageway), never the analytic terrain under it, so a cross-slope or bridge approach has no height step.
   let bestD = Infinity; const cand = [];
   for (const seg of arr) {
     let t = (x - seg.ax) * seg.ux + (z - seg.az) * seg.uz;
@@ -201,20 +237,10 @@ export function surfaceHeight(x, z) {
     else if (seg.walk && d <= seg.hw + WALK_W) off = ROAD_LIFT + (WALK_LIFT - ROAD_LIFT) * Math.min(1, d - seg.hw);
     else continue;
     if (d < bestD) bestD = d;
-    // Bridge small terrain gaps along a straight road segment: when the terrain falls far below both segment
-    // endpoints (bridge approach cuts, missing land cells), interpolate the road elevation between the endpoints
-    // instead of dropping into the gap.
-    const hP = terrainHeight(px, pz);
-    let hRib = hP;
-    if (seg.len > 1) {
-      const hA = terrainHeight(seg.ax, seg.az), hB = terrainHeight(seg.ax + seg.ux * seg.len, seg.az + seg.uz * seg.len);
-      const sag = Math.min(hA, hB) - hP;
-      if (sag > 0) { const k = smooth(0, 8, sag); hRib = hP + (hA + (hB - hA) * (t / seg.len) - hP) * k; }
-    }
-    const ribbonY = hRib + off, terrainY = baseY;
-    let f = (d - seg.hw * 0.5) / Math.max(0.5, seg.hw + WALK_W - seg.hw * 0.5);
-    f = Math.max(0, Math.min(1, f)); f = f * f * (3 - 2 * f);
-    cand.push({ d, y: ribbonY + (terrainY - ribbonY) * f });
+    // Use the terrain height at the query point itself, not at one way's centreline foot: every overlapping or
+    // crossing ribbon then shares the same base height at that point, so junctions, divided streets and parallel
+    // bridge lanes never meet at a height step. The road/sidewalk lift is added on top.
+    cand.push({ d, y: baseY + off });
   }
   if (!cand.length) return baseY;
   // Blend across overlapping / adjacent ribbons near the nearest surface so the top surface stays continuous
@@ -227,8 +253,7 @@ export function surfaceHeight(x, z) {
     const t = (c.d - bestD) / band, w = (1 - t) * (1 - t);
     sy += c.y * w; sw += w;
   }
-  const y = sw > 0 ? sy / sw : baseY;
-  return y > baseY ? y : baseY;
+  return sw > 0 ? sy / sw : baseY;
 }
 
 let _ways = null, _rawWays = null;
