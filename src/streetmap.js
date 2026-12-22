@@ -645,18 +645,13 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
             const p = (du, off) => { const x = a[0] + ux * du + nx * side * off, z = a[1] + uz * du + nz * side * off; return [x, terrainHeight(x, z) + 0.252, z]; };
             B.decal.quad(p(d, off0), p(d + 4.4, off0), p(d + 4.4, off1), p(d, off1), [0, 1, 0], C('#2a2a1e'));
             B.decal.quad(p(d + 0.3, off0 + 0.25), p(d + 4.1, off0 + 0.25), p(d + 4.1, off1 - 0.2), p(d + 0.3, off1 - 0.2), [0, 1, 0], C('#3c5a2a'));
-            // flowers and small shrubs in the planted strip, low enough to keep the walk clear
+            // flowers in the planted strip, low enough to keep the walk clear
             const fr = rng(Math.round(a[0] * 11 + a[1] * 23 + d * 5 + side * 3));
             const nCl = 2 + ((fr() * 3) | 0);
             for (let k = 0; k < nCl; k++) {
               const du = d + 0.5 + fr() * 3.4, off = hw + 0.82 + fr() * 0.3;
               const px = a[0] + ux * du + nx * side * off, pz = a[1] + uz * du + nz * side * off;
               addFlowerClump(px, terrainHeight(px, pz) + 0.25, pz, fr, info);
-            }
-            if (fr() < 0.55) {
-              const du = d + 0.8 + fr() * 2.8, off = hw + 1.1 + fr() * 0.22;
-              const px = a[0] + ux * du + nx * side * off, pz = a[1] + uz * du + nz * side * off;
-              addShrub(px, terrainHeight(px, pz) + 0.24, pz, fr, info, 0.55 + fr() * 0.25, fr() < 0.5);
             }
           }
         }
@@ -925,17 +920,13 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
           const hc = C(['#3d6434', '#456f3a', '#355a2e'][(d | 0) % 3]);
           B.foliage.quad(q(-wl, 0.26, y + 0.55), q(wl, 0.26, y + 0.55), q(wl, 0.86, y + 1.0), q(-wl, 0.86, y + 1.0), [-nx * side, 0.6, -nz * side], hc);
           B.foliage.quad(q(-wl, 0.86, y + 1.0), q(wl, 0.86, y + 1.0), q(wl, 0.2, y + 1.22), q(-wl, 0.2, y + 1.22), [0, 0.8, -0.6], hc.map((v) => v * 1.08));
-          // uncovered frontage / empty lot: flower bed and shrubs in the setback behind the low wall
+          // uncovered frontage / empty lot: flower bed in the setback behind the low wall
           if (d - lastBed > 4.6 + cr() * 4.5) {
             const bx = fx + nx * side * 1.12, bz = fz + nz * side * 1.12;
             if (terrainHeight(bx, bz) >= 0.6 && pointClearOfOtherRoads(bx, bz, w, 0.15)) {
               const deep = !frontCovered(fx + nx * side * 1.6, fz + nz * side * 1.6);
               const bw = 1.5 + cr() * 1.2;
               addFlowerBed(bx, bz, ux, uz, nx * side, nz * side, bw, deep ? 0.7 : 0.42, cr, info);
-              if (deep && cr() < 0.7) {
-                const sx = fx + nx * side * 1.9, sz = fz + nz * side * 1.9;
-                addShrub(sx, terrainHeight(sx, sz) + 0.02, sz, cr, info, 0.9 + cr() * 0.45, cr() < 0.5);
-              }
               lastBed = d;
             }
           }
@@ -1312,22 +1303,6 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
       }
     }
   }
-  // low shrub mound, optionally with flower heads
-  function addShrub(x, gy, z, r, info, sc, withFlowers) {
-    sc = sc || 1;
-    const rad = (0.42 + r() * 0.36) * sc, hgt = (0.34 + r() * 0.4) * sc;
-    const col = C(SHRUB_COLS[(r() * SHRUB_COLS.length) | 0]);
-    pushBlob(B.foliage, x, gy + hgt * 0.5, z, rad, 0.82, col, r, 2, 6);
-    if (r() < 0.65) pushBlob(B.foliage, x + (r() - 0.5) * rad * 1.5, gy + hgt * 0.42, z + (r() - 0.5) * rad * 1.5, rad * (0.55 + r() * 0.25), 0.8, col.map((v) => v * (0.86 + r() * 0.3)), r, 2, 5);
-    if (withFlowers) {
-      const n = 3 + ((r() * 4) | 0);
-      for (let k = 0; k < n; k++) {
-        const a = r() * Math.PI * 2, rr = r() * rad * 0.7;
-        flowerHead(x + Math.cos(a) * rr, gy + hgt * (0.55 + r() * 0.35), z + Math.sin(a) * rr, 0.06 + r() * 0.045, C(FLOWER_COLS[(r() * FLOWER_COLS.length) | 0]), r);
-      }
-    }
-    report.shrubs++; if (info) info.shrubs++;
-  }
   // clump of leafy stems with crossed-quad flower heads
   function addFlowerClump(x, gy, z, r, info) {
     const n = 2 + ((r() * 3) | 0);
@@ -1345,7 +1320,7 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
     }
     report.flowers++; if (info) info.flowers++;
   }
-  // small soil bed with edging, flower clumps and an occasional shrub
+  // small soil bed with edging and flower clumps
   function addFlowerBed(cx, cz, ux, uz, nxS, nzS, wAlong, dDeep, r, info) {
     const gy = terrainHeight(cx, cz); if (gy < 0.6) return;
     const yaw = Math.atan2(nxS, nzS);
@@ -1360,25 +1335,20 @@ export function buildStreetDistrict(scene, terrainHeight, opts = {}) {
       const du = (r() - 0.5) * (wAlong - 0.35), dv = (r() - 0.5) * (dDeep - 0.3);
       addFlowerClump(cx + ux * du + nxS * dv, gy + 0.02, cz + uz * du + nzS * dv, r, info);
     }
-    if (r() < 0.45 + dDeep * 0.3) {
-      const du = (r() - 0.5) * (wAlong - 0.6), dv = (r() - 0.5) * (dDeep - 0.35);
-      addShrub(cx + ux * du + nxS * dv, gy + 0.02, cz + uz * du + nzS * dv, r, info, 0.72 + r() * 0.35, r() < 0.4);
-    }
     report.flowerBeds++; if (info) info.flowerBeds++;
   }
-  // raised planter box against a building base, planted with flowers or a small shrub
+  // raised planter box against a building base, always planted with flowers
   function addPlanter(cx, cz, ux, uz, nxS, nzS, wAlong, r, info, withFlowers) {
     const gy = terrainHeight(cx, cz); if (gy < 0.6) return;
     const yaw = Math.atan2(nxS, nzS);
     const wood = C(['#5a4634', '#4a3a2c', '#6a5442'][(r() * 3) | 0]);
     wbox(B.prop, cx, gy + 0.19, cz, wAlong, 0.38, 0.5, yaw, wood, wood.map((v) => v * 1.15));
     wbox(B.decal, cx, gy + 0.385, cz, wAlong - 0.14, 0.02, 0.36, yaw, C('#322619'));
-    const n = withFlowers ? 2 + ((r() * 2) | 0) : 1;
+    const n = withFlowers ? 2 + ((r() * 2) | 0) : 2;
     for (let k = 0; k < n; k++) {
       const du = (r() - 0.5) * (wAlong - 0.45);
       const px = cx + ux * du, pz = cz + uz * du;
-      if (withFlowers) addFlowerClump(px, gy + 0.39, pz, r, info);
-      else addShrub(px, gy + 0.38, pz, r, info, 0.55 + r() * 0.25, r() < 0.4);
+      addFlowerClump(px, gy + 0.39, pz, r, info);
     }
     report.flowerBeds++; if (info) info.flowerBeds++;
   }

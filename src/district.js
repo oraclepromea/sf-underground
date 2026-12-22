@@ -1429,26 +1429,6 @@ function addStreetProps(root, rng, terrainHeight) {
     root.add(pole, head);
   }
 
-  // benches
-  const benchCount = 6 + rng.int(0, 4);
-  for (let i = 0; i < benchCount; i++) {
-    const angle = (i / benchCount) * Math.PI * 2 + rng.next() * 0.5;
-    const radius = 130 + rng.next() * 200;
-    const bx = Math.cos(angle) * radius, bz = Math.sin(angle) * radius;
-    if (!inCore(bx, bz)) continue;
-    const y = terrainHeight(bx, bz);
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 0.6), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.85 }));
-    bench.position.set(bx, y + 0.25, bz);
-    bench.rotation.y = rng.next() * Math.PI * 2;
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.5 }));
-    leg.position.set(bx - 0.7, y + 0.1, bz);
-    leg.rotation.y = bench.rotation.y;
-    const leg2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.5 }));
-    leg2.position.set(bx + 0.7, y + 0.1, bz);
-    leg2.rotation.y = bench.rotation.y;
-    root.add(bench, leg, leg2);
-  }
-
   // planters / street trees (additional to instanced trees in herocore)
   const planterCount = 8 + rng.int(0, 6);
   for (let i = 0; i < planterCount; i++) {
