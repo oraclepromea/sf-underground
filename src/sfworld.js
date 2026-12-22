@@ -1,6 +1,7 @@
 // SF Underground - real San Francisco world: OSM street ribbons, terrain with real hills, bay and ocean,
 // landmarks at their real locations, buildings, lamps and street props. Textures are embedded (textures.js).
 import * as THREE from './three.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SF_WAYS, SF_NAMES, SF_ORIGIN } from './sfdata.js';
 import { TEX } from './textures.js';
 // PHASE5 modules: real DEM heights, marked jumps, air is in air.js; facades, wet puddles, roofs, landmarks, extra roads
@@ -1257,7 +1258,7 @@ export function buildWorld(renderer, opts = {}) {
 
   // ---- landmarks at their real coordinates
   const bridges = bridgeCorridors();
-  const lm = addLandmarks({ scene, addBox, addCircle, bridges });
+  const lm = addLandmarks({ scene, addBox, addCircle, bridges, onStreet, collideCircle });
   // PHASE5: jump ramps with neon chevrons and gantries, wet puddles, rooftop water tanks and AC units
   scene.add(buildJumpMarkers());
   const wet = buildWet({ wayList, ROAD_W, terrainHeight, rnd });
@@ -1463,7 +1464,7 @@ function bridgeCorridors() {
 }
 
 // ---------------------------------------------------------------- landmarks
-function addLandmarks({ scene, addBox, addCircle, bridges }) {
+function addLandmarks({ scene, addBox, addCircle, bridges, onStreet, collideCircle }) {
   const root = new THREE.Group(); root.name = 'landmarks'; scene.add(root);
   const bGG = (bridges && bridges[0]) || null, bBB = (bridges && bridges[1]) || null;
   const add = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; root.add(m); return m; };
@@ -1740,5 +1741,77 @@ function addLandmarks({ scene, addBox, addCircle, bridges }) {
     cable.rotation.y = Math.atan2((b[0] - a[0]) * (fwd ? 1 : -1), (b[1] - a[1]) * (fwd ? 1 : -1));
   }
   updateCable(0);
+
+  // ---- 14 real slatted park benches, only at landmarks where they belong
+  {
+    const benchSpots = [];
+    const faceTo = (bx, bz, tx, tz) => Math.atan2(tx - bx, tz - bz);
+    // Palace of Fine Arts plaza (3): on the plaza ring around the rotunda, facing it
+    { const [x, z] = LL(37.8029, -122.4483);
+      for (const deg of [60, 180, 300]) { const a = deg * Math.PI / 180, bx = x + Math.cos(a) * 42, bz = z + Math.sin(a) * 42; benchSpots.push({ at: 'Palace of Fine Arts plaza', x: bx, z: bz, yaw: faceTo(bx, bz, x, z) }); } }
+    // Marina Green waterfront (2): along the green, facing the bay (north)
+    { const [ax, az] = LL(37.8064, -122.4388), [bx, bz] = LL(37.80625, -122.4352);
+      benchSpots.push({ at: 'Marina Green waterfront', x: ax, z: az, yaw: Math.PI }, { at: 'Marina Green waterfront', x: bx, z: bz, yaw: Math.PI }); }
+    // Alamo Square park (2): on the park lawn facing the Painted Ladies
+    { const [tx, tz] = LL(37.7762, -122.4326); const [ax, az] = LL(37.77605, -122.4350), [bx, bz] = LL(37.77655, -122.4344);
+      benchSpots.push({ at: 'Alamo Square park', x: ax, z: az, yaw: faceTo(ax, az, tx, tz) }, { at: 'Alamo Square park', x: bx, z: bz, yaw: faceTo(bx, bz, tx, tz) }); }
+    // Ferry Building waterfront (1): bay-side promenade, facing the water
+    { const [fx, fz] = LL(37.7955, -122.3937), ry = 0.76 + Math.PI / 2, ux = Math.cos(ry), uz = -Math.sin(ry), nx = -uz, nz = ux;
+      const bx = fx + ux * 69 + nx * 19, bz = fz + uz * 69 + nz * 19; benchSpots.push({ at: 'Ferry Building waterfront', x: bx, z: bz, yaw: Math.atan2(nx, nz) }); }
+    // Coit Tower viewpoint (2): on the hill around the tower, facing the bay view (north)
+    { const [x, z] = LL(37.8024, -122.4058);
+      for (const [deg, yaw] of [[90, Math.PI], [30, Math.PI - 0.5236]]) { const a = deg * Math.PI / 180; benchSpots.push({ at: 'Coit Tower viewpoint', x: x + Math.cos(a) * 30, z: z + Math.sin(a) * 30, yaw }); } }
+    // City Hall plaza (2): east plaza facing City Hall
+    { const [x, z] = LL(37.7793, -122.4193);
+      for (const deg of [30, 330]) { const a = deg * Math.PI / 180, bx = x + Math.cos(a) * 54, bz = z + Math.sin(a) * 54; benchSpots.push({ at: 'City Hall plaza', x: bx, z: bz, yaw: faceTo(bx, bz, x, z) }); } }
+    // Dolores Park lawn (2): on the flat lawn surface (terrainHeight(centre) + 0.35), facing the lawn centre.
+    // The lawn is a flat circle on a hillside, so these two spots are on the lower side where the lawn plane is above the terrain.
+    { const [x, z] = LL(37.7596, -122.4269), lawnY = terrainHeight(x, z) + 0.35;
+      for (const deg of [30, 255]) { const a = deg * Math.PI / 180, bx = x + Math.cos(a) * 46, bz = z + Math.sin(a) * 46; benchSpots.push({ at: 'Dolores Park lawn', x: bx, z: bz, y: lawnY, yaw: faceTo(bx, bz, x, z) }); } }
+
+    // Every bench must sit on land at ground height, clear of buildings and road. Omit any that does not.
+    const placed = [], skipped = [];
+    for (const s of benchSpots) {
+      let why = null;
+      const gy = s.y !== undefined ? s.y : terrainHeight(s.x, s.z);
+      if (landFactor(s.x, s.z) < 0.55) why = 'not on land';
+      else if (gy < 0.8) why = 'below ground/water level';
+      else {
+        for (let i = 0; i < 8 && !why; i++) {
+          const a = i * Math.PI / 4, px = s.x + Math.cos(a) * 0.9, pz = s.z + Math.sin(a) * 0.9;
+          if (onStreet(px, pz, 0.9)) why = 'on road';
+          else if (collideCircle(px, pz, 0.35).hit) why = 'hits building/collider';
+          else if (terrainHeight(px, pz) < 0.7) why = 'edge off ground';
+        }
+        if (!why && collideCircle(s.x, s.z, 0.9).hit) why = 'hits building/collider';
+      }
+      if (why) { skipped.push({ at: s.at, x: +s.x.toFixed(1), z: +s.z.toFixed(1), why }); continue; }
+      placed.push({ ...s, y: gy });
+    }
+    // Load the real slatted bench GLB (Grab3D Urban Street Kit, CC0), embedded as base64 for file:// play.
+    // No boxy fallback: if the model is missing or fails to parse, the benches are omitted.
+    const b64 = (typeof window !== 'undefined' && window.SFU_DISTRICT_MODELS && window.SFU_DISTRICT_MODELS['park-bench']) || null;
+    const report = { placed: placed.map((p) => ({ at: p.at, x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(2), yaw: +p.yaw.toFixed(2) })), skipped, loaded: false };
+    if (typeof window !== 'undefined') window.__sfuParkBenches = report;
+    if (!b64) { console.error('[park benches] model data public/models/district/park-bench.js is missing — no benches placed'); }
+    else {
+      try {
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        new GLTFLoader().parseAsync(u8.buffer, '').then((gltf) => {
+          const proto = gltf.scene;
+          proto.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) { o.material.envMapIntensity = 0.8; o.material.needsUpdate = true; } } });
+          for (const s of placed) {
+            const b = proto.clone(true);
+            b.position.set(s.x, s.y, s.z); b.rotation.y = s.yaw; b.name = 'park-bench';
+            root.add(b);
+            addCircle(s.x, s.z, 0.55);
+          }
+          report.loaded = true;
+        }).catch((e) => console.error('[park benches] failed to load park-bench.glb:', e));
+      } catch (e) { console.error('[park benches] failed to decode park-bench.glb:', e); }
+    }
+  }
+
   return { update(dt) { updateCable(dt || 0.016); } };
 }
